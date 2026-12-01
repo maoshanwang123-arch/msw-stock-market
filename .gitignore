@@ -1,0 +1,7 @@
+# build outputs and local dependency caches
+build/
+.gradle/
+run/
+logs/
+local-maven/
+*.log
