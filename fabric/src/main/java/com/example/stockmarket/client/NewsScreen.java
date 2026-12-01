@@ -27,13 +27,24 @@ public class NewsScreen extends Screen {
     private int top;
     /** 往回翻了几页，每页三天。 */
     private int back = 0;
-
-    private final int[] hots = new int[4]; // 0 更早 1 更新 2 返回 3 关闭
-    private int hx0, hx1, hx2, hx3;
+    /** 当前六条新闻只在翻页/跨天/切语言时重建，渲染时不再每帧查池子。 */
+    private int cachedToday = -1;
+    private int cachedBack = -1;
+    private boolean cachedZh = false;
+    private int rowCount = 0;
+    private final int[] rowIdx = new int[6];
+    private final int[] rowDay = new int[6];
+    private final String[] rowTag = new String[6];
+    private final String[] rowTitle = new String[6];
 
     public NewsScreen(Screen parent) {
         super(Component.translatable("stockmarket.app.news"));
         this.parent = parent;
+    }
+
+    /** 能往回翻到的最大天数，永远停在整页（三天）边界。 */
+    private int maxBack() {
+        return (day() / 3) * 3;
     }
 
     private int day() {
@@ -49,8 +60,25 @@ public class NewsScreen extends Screen {
         return Component.translatable(key, args).getString();
     }
 
-    private String head(int index) {
-        return NewsPool.title(index, chinese());
+    /** 把当前页六条的“日期/池子下标/标签/标题”算好存住，避免每帧重复分配和翻译。 */
+    private void ensureRows(int today) {
+        boolean zh = chinese();
+        if (today == cachedToday && back == cachedBack && zh == cachedZh) return;
+        cachedToday = today;
+        cachedBack = back;
+        cachedZh = zh;
+        rowCount = 0;
+        int startDay = today - back;
+        for (int i = 0; i < 6; i++) {
+            int d = startDay - i / 2;
+            if (d < 0) break;
+            int idx = NewsPool.forDay(d)[i % 2];
+            rowIdx[i] = idx;
+            rowDay[i] = d;
+            rowTag[i] = tr("stockmarket.news.tag", d);
+            rowTitle[i] = NewsPool.title(idx, zh);
+            rowCount++;
+        }
     }
 
     private void panel(GuiGraphics g, int x, int y, int w, int h, int fill, int edge) {
@@ -73,47 +101,64 @@ public class NewsScreen extends Screen {
         int today = day();
         g.drawString(this.font, tr("stockmarket.app.news"), x + 14, y + 10, GOLD, false);
         String dayLine = tr("stockmarket.news.day", today);
-        g.drawString(this.font, dayLine, x + W - 14 - this.font.width(dayLine), y + 10, SUB, false);
+        g.drawString(this.font, dayLine, x + W - 36 - this.font.width(dayLine), y + 10, SUB, false);
         g.fill(x + 12, y + 26, x + W - 12, y + 27, HAIRLINE);
 
-        if (today - back < 0) back = Math.max(0, today);
+        if (back > maxBack()) back = maxBack();
 
-        int startDay = today - back;
-        int rows = 6;
+        ensureRows(today);
+        int rows = rowCount;
         int cardH = 28;
+        int room = W - 24 - 18 - 56 - 6;
         for (int i = 0; i < rows; i++) {
-            int d = startDay - i / 2;
-            if (d < 0) break;
-            int idx = NewsPool.forDay(d)[i % 2];
+            int d = rowDay[i];
             int cy = y + 34 + i * (cardH + 2);
             boolean isToday = d == today;
             g.fill(x + 12, cy, x + W - 12, cy + cardH, isToday ? 0xFF232A33 : SURFACE);
             g.fill(x + 12, cy, x + 13, cy + cardH, isToday ? GOLD : EDGE);
-            String tag = tr("stockmarket.news.tag", d);
-            g.drawString(this.font, tag, x + 18, cy + 10, isToday ? GOLD : MUTE, false);
-            String title = head(idx);
-            int room = W - 24 - 18 - 56 - 6;
-            g.drawString(this.font, this.font.plainSubstrByWidth(title, room), x + 76, cy + 10,
-                    isToday ? TEXT : 0xFFC9CFD8, false);
+            g.drawString(this.font, rowTag[i], x + 18, cy + 10, isToday ? GOLD : MUTE, false);
+            drawHeadline(g, rowTitle[i], x + 76, cy, room, isToday ? TEXT : 0xFFC9CFD8);
         }
 
         // 翻页：一页三天（六条）
         int by = y + 226;
-        hx0 = x + 12;
-        hx1 = x + 84;
-        hx2 = x + 172;
-        hx3 = x + 268;
-        boolean older = back + 3 <= today;
+        int hx0 = x + 12;
+        int hx1 = x + 84;
+        int hx3 = x + 306;
+        boolean older = back < maxBack();
         boolean newer = back > 0;
-        button(g, 9401, hx0, by, 66, 16, tr("stockmarket.news.older"), older, mx, my);
-        button(g, 9402, hx1, by, 74, 16, tr("stockmarket.news.newer"), newer, mx, my);
-        String page = tr("stockmarket.news.page", (back / 3) + 1, (today / 3) + 1);
+        button(g, hx0, by, 66, 16, tr("stockmarket.news.older"), older, mx, my);
+        button(g, hx1, by, 74, 16, tr("stockmarket.news.newer"), newer, mx, my);
+        String page = tr("stockmarket.news.page", (back / 3) + 1, (maxBack() / 3) + 1);
         g.drawString(this.font, page, x + W - 14 - this.font.width(page), y + 230, MUTE, false);
-        button(g, 9400, hx3, y + 8, 18, 18, "×", true, mx, my);
+        button(g, hx3, y + 8, 18, 18, "×", true, mx, my);
         g.drawString(this.font, tr("stockmarket.news.footer"), x + 14, y + 246, MUTE, false);
     }
 
-    private void button(GuiGraphics g, int id, int bx, int by, int bw, int bh, String label,
+    /**
+     * 标题最多两行：第一行铺满，第二行放剩下的；还放不下才补省略号。
+     * 以前只画一行、直接裁掉后半句，看起来像话说了一半。
+     */
+    private void drawHeadline(GuiGraphics g, String title, int tx, int cy, int room, int color) {
+        if (title == null || title.isEmpty()) return;
+        String rest = title.trim();
+        if (rest.isEmpty()) return;
+        if (this.font.width(rest) <= room) {
+            g.drawString(this.font, rest, tx, cy + 10, color, false);
+            return;
+        }
+        String line1 = this.font.plainSubstrByWidth(rest, room);
+        String tail = rest.substring(line1.length()).trim();
+        String line2 = tail;
+        if (this.font.width(tail) > room) {
+            String dots = "…";
+            line2 = this.font.plainSubstrByWidth(tail, Math.max(1, room - this.font.width(dots))) + dots;
+        }
+        g.drawString(this.font, line1, tx, cy + 5, color, false);
+        g.drawString(this.font, line2, tx, cy + 15, color, false);
+    }
+
+    private void button(GuiGraphics g, int bx, int by, int bw, int bh, String label,
                         boolean enabled, int mx, int my) {
         boolean hover = enabled && mx >= bx && mx <= bx + bw && my >= by && my <= by + bh;
         g.fill(bx, by, bx + bw, by + bh, hover ? 0x33E7BC68 : 0x1BFFFFFF);
@@ -132,16 +177,15 @@ public class NewsScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int button) {
         int x = left;
         int y = top;
-        if (inside((int) mx, (int) my, x + 12, y + 226, 66, 16) && back + 3 <= day()) {
-            back += 3;
-            if (back > day()) back = day();
+        if (inside((int) mx, (int) my, x + 12, y + 226, 66, 16) && back < maxBack()) {
+            back = Math.min(maxBack(), back + 3);
             return true;
         }
         if (inside((int) mx, (int) my, x + 84, y + 226, 74, 16) && back > 0) {
             back = Math.max(0, back - 3);
             return true;
         }
-        if (inside((int) mx, (int) my, x + 268, y + 8, 18, 18)) {
+        if (inside((int) mx, (int) my, x + 306, y + 8, 18, 18)) {
             back(true);
             return true;
         }
