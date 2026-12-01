@@ -48,9 +48,10 @@ public class StockMarketData {
 
     /**
      * 当前数据版本：v3 起上市价 2000 并分档位；v4 起加涨跌停与 K 线历史；v5 起存款全部搬进猫山王卡账户；
-     * v6 起加 MSW 银行 / MSW 有限公司两只股票，并把装饰卡改成卡面；v7 起加信用分与贷款。
+     * v6 起加 MSW 银行 / MSW 有限公司两只股票，并把装饰卡改成卡面；v7 起加信用分与贷款；
+     * v8 起加新闻（老存档从升级当天开始结算，不补算之前的新闻）。
      */
-    public static final int CURRENT_VERSION = 7;
+    public static final int CURRENT_VERSION = 8;
 
     /** 股票上市价 / 均值回归基准价。 */
     public static final double BASE_PRICE = 2000.0;
@@ -208,6 +209,11 @@ public class StockMarketData {
                 boolean established = pd.points > 0 || pd.cardTotal() > 0 || !pd.holdings.isEmpty();
                 pd.firstDay = established ? Math.max(0, day - 30) : day;
             }
+        }
+        if (version < 8) {
+            // v8：加新闻。老存档不补算升级前的新闻，直接从今天开始，
+            // 免得一进服就看到一只票莫名其妙跳了十几个点。
+            newsAppliedDay = (int) lastDay;
         }
         if (version < CURRENT_VERSION) {
             version = CURRENT_VERSION;
@@ -430,11 +436,13 @@ public class StockMarketData {
                 NewsPool.Item it = NewsPool.get(idx);
                 if (it.stock() < 0 || it.pct() == 0.0) continue;
                 Stock s = stockById(NewsPool.IDS[it.stock()]);
-                if (s == null || shocked.contains(s.id)) continue;
-                double anchor = s.anchor > 0 ? s.anchor : BASE_PRICE;
+                if (s == null) continue;
                 double p = s.price * (1.0 + it.pct());
-                // 新闻可以越过当天的随机涨跌停，但不许把价格打到负数或者离谱
-                s.price = Math.max(BASE_PRICE * 0.05, Math.min(anchor * 60.0, p));
+                // 新闻可以越过当天的随机涨跌停，但仍受全局价格上下限约束，不能把价格打到负数
+                s.price = Math.max(10.0, Math.min(1_000_000.0, p));
+                // 新闻日不再继承前几天的情绪延续，免得旧行情叠加在新闻涨跌上
+                s.moodDays = 0;
+                s.moodDir = 0;
                 s.pushClose(s.price);
                 shocked.add(s.id);
             }

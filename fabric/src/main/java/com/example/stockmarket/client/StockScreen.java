@@ -127,6 +127,10 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
         String[] chg;
         int[] chgColor;
         String[] prevClose;
+        /** 板块标签、标签颜色、涨跌停比例：都跟 snapshot 一起算好，别每帧查 Profile 和翻译。 */
+        String[] tag;
+        int[] tagColor;
+        double[] limit;
         /** 全服持股排行：每只股票三行（名字、数量）以及右侧说明文案。 */
         String[][] rankName;
         String[][] rankQty;
@@ -469,6 +473,9 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
         v.chg = new String[n];
         v.chgColor = new int[n];
         v.prevClose = new String[n];
+        v.tag = new String[n];
+        v.tagColor = new int[n];
+        v.limit = new double[n];
         v.rankName = new String[n][];
         v.rankQty = new String[n][];
         v.rankNote = new String[n];
@@ -484,7 +491,11 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
             fillRank(v, i, st);
             double change = st.prevPrice() > 0 ? (st.price() - st.prevPrice()) / st.prevPrice() * 100.0 : 0.0;
             double abs = Math.abs(change);
-            double limit = StockProfile.byName(st.tag()).limit;
+            StockProfile profile = StockProfile.byName(st.tag());
+            double limit = profile.limit;
+            v.tag[i] = profileName(st.tag()) + " " + profile.limitText();
+            v.tagColor[i] = tagColor(st.tag());
+            v.limit[i] = limit;
             boolean pegged = st.prevPrice() > 0 && (st.price() >= st.prevPrice() * (1 + limit) - 1e-6
                     || st.price() <= st.prevPrice() * (1 - limit) + 1e-6);
             String arrow = change > 0.001 ? "▲" : (change < -0.001 ? "▼" : "—");
@@ -563,7 +574,12 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
     private String clip(String s, int maxW) {
         if (maxW <= 0 || this.font.width(s) <= maxW) return s;
         int lo = 0;
-        while (lo < s.length() && this.font.width(s.substring(0, lo + 1) + "…") <= maxW) lo++;
+        int hi = s.length();
+        while (lo < hi) {
+            int mid = (lo + hi + 1) >>> 1;
+            if (this.font.width(s.substring(0, mid) + "…") <= maxW) lo = mid;
+            else hi = mid - 1;
+        }
         return lo <= 0 ? "…" : s.substring(0, lo) + "…";
     }
 
@@ -664,10 +680,10 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
             if (bg != 0) roundFill(g, x + 10, rowY, x + PANEL_W - 10, rowY + 16, bg, R_BTN);
 
             g.drawString(this.font, v.name[i], x + 16, rowY + 4, canBuy ? TEXT : 0xFFB9BDC4, false);
-            badge(g, tagText(st.tag()), x + 16 + v.nameW[i] + 6, rowY + 3, tagColor(st.tag()));
+            badge(g, v.tag[i], x + 16 + v.nameW[i] + 6, rowY + 3, v.tagColor[i]);
             right(g, v.price[i], x + 258, rowY + 4, canBuy ? TEXT : DOWN);
 
-            double limit = StockProfile.byName(st.tag()).limit;
+            double limit = v.limit[i];
             String chgColorText = v.chg[i];
             if (st.prevPrice() > 0 && st.price() >= st.prevPrice() * (1 + limit) - 1e-6) {
                 right(g, tr("stockmarket.limit_up"), x + 322, rowY + 4, GOLD);
@@ -683,7 +699,7 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
         SyncPayload.StockSnapshot st = viewSnap.stocks().get(idx);
 
         g.drawString(this.font, v.name[idx], x + 42, y + 64, TEXT, false);
-        badge(g, tagText(st.tag()), x + 42 + v.nameW[idx] + 6, y + 63, tagColor(st.tag()));
+        badge(g, v.tag[idx], x + 42 + v.nameW[idx] + 6, y + 63, v.tagColor[idx]);
         right(g, v.hold[idx], x + 322, y + 64, GOLD_TEXT);
 
         card(g, x + 12, y + 80, PANEL_W - 24, 60);
@@ -706,7 +722,7 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
         // 价 / 昨收 / 涨跌幅挤在一行，省出来的空间给排行榜
         g.drawString(this.font, tr("stockmarket.price"), x + 16, y + 186, MUTE, false);
         g.drawString(this.font, v.price[idx], x + 46, y + 186, TEXT, false);
-        double limit = StockProfile.byName(st.tag()).limit;
+        double limit = v.limit[idx];
         if (st.prevPrice() > 0 && st.price() >= st.prevPrice() * (1 + limit) - 1e-6) {
             g.drawString(this.font, tr("stockmarket.limit_up"), x + 52 + this.font.width(v.price[idx]), y + 186, GOLD, false);
         } else if (st.prevPrice() > 0 && st.price() <= st.prevPrice() * (1 - limit) + 1e-6) {

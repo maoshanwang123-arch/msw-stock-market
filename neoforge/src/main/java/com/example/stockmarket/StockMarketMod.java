@@ -11,7 +11,9 @@ import com.example.stockmarket.menu.ModMenus;
 import com.example.stockmarket.menu.StockMenu;
 import com.example.stockmarket.network.Network;
 import com.mojang.logging.LogUtils;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -108,25 +110,39 @@ public class StockMarketMod {
             }));
         }
 
-        /** 首次进服发一本帕秋莉手册；已发过或没装 Patchouli 都不重复处理。 */
+        /** 首次进服发一本股市手册；已发过不重复，没装 Patchouli 则在聊天栏提示。 */
         @SubscribeEvent
         public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
             if (!(event.getEntity() instanceof ServerPlayer player) || data == null) {
                 return;
             }
             PlayerData pd = data.getOrCreate(player.getUUID());
-            if (pd.gotGuide && pd.guideVer >= 1) {
-                return;
-            }
             ItemStack book = GuideBook.createStack();
             if (book.isEmpty()) {
+                // Patchouli 没装或版本不兼容：提醒一次，等装好后再发书
+                boolean hasCat = BuiltInRegistries.ITEM
+                        .getOptional(ResourceLocation.fromNamespaceAndPath("catmarket", "cat_phone"))
+                        .isPresent();
+                player.sendSystemMessage(Component.translatable(
+                        hasCat ? "stockmarket.guide.need_patchouli.both" : "stockmarket.guide.need_patchouli")
+                        .withStyle(ChatFormatting.GOLD));
+                return;
+            }
+            if (pd.gotGuide && pd.guideVer >= 2) {
+                return;
+            }
+            // 老档已经有一本同 id 的旧手册：内容会随新资源更新，不再多发一本
+            if (pd.guideVer < 2 && GuideBook.hasBook(player, GuideBook.STOCK_BOOK_ID)) {
+                pd.gotGuide = true;
+                pd.guideVer = 2;
+                data.save();
                 return;
             }
             if (!player.getInventory().add(book)) {
                 player.drop(book, false);
             }
             pd.gotGuide = true;
-            pd.guideVer = 1;
+            pd.guideVer = 2;
             data.save();
         }
     }

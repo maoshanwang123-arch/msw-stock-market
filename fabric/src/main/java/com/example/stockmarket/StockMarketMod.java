@@ -10,12 +10,12 @@ import com.example.stockmarket.menu.ModMenus;
 import com.example.stockmarket.menu.StockMenu;
 import com.example.stockmarket.network.Network;
 import com.mojang.logging.LogUtils;
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.api.ModInitializer;import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -101,24 +101,38 @@ public class StockMarketMod implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, srv) -> onPlayerLogin(handler.getPlayer()));
     }
 
-    /** 首次进服发一本帕秋莉手册；已发过或没装 Patchouli 都不重复处理。 */
+    /** 首次进服发一本股市手册；已发过不重复，没装 Patchouli 则在聊天栏提示。 */
     private static void onPlayerLogin(ServerPlayer player) {
         if (data == null) {
             return;
         }
         PlayerData pd = data.getOrCreate(player.getUUID());
-        if (pd.gotGuide && pd.guideVer >= 1) {
-            return;
-        }
         ItemStack book = GuideBook.createStack();
         if (book.isEmpty()) {
+            // Patchouli 没装或版本不兼容：提醒一次，等装好后再发书
+            boolean hasCat = BuiltInRegistries.ITEM
+                    .getOptional(ResourceLocation.fromNamespaceAndPath("catmarket", "cat_phone"))
+                    .isPresent();
+            player.sendSystemMessage(Component.translatable(
+                    hasCat ? "stockmarket.guide.need_patchouli.both" : "stockmarket.guide.need_patchouli")
+                    .withStyle(ChatFormatting.GOLD));
+            return;
+        }
+        if (pd.gotGuide && pd.guideVer >= 2) {
+            return;
+        }
+        // 老档已经有一本同 id 的旧手册：内容会随新资源更新，不再多发一本
+        if (pd.guideVer < 2 && GuideBook.hasBook(player, GuideBook.STOCK_BOOK_ID)) {
+            pd.gotGuide = true;
+            pd.guideVer = 2;
+            data.save();
             return;
         }
         if (!player.getInventory().add(book)) {
             player.drop(book, false);
         }
         pd.gotGuide = true;
-        pd.guideVer = 1;
+        pd.guideVer = 2;
         data.save();
     }
 
