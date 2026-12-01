@@ -1,0 +1,11 @@
+{
+  "name": "stockmarket.book.entry.stocks.name",
+  "icon": "stockmarket:stock_terminal",
+  "category": "stockmarket:finance",
+  "pages": [
+    {
+      "type": "text",
+      "text": "stockmarket.book.entry.stocks.text"
+    }
+  ]
+}

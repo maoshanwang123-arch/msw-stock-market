@@ -1,0 +1,20 @@
+{
+  "name": "stockmarket.book.entry.tablet.name",
+  "icon": "stockmarket:stock_terminal",
+  "category": "stockmarket:start",
+  "pages": [
+    {
+      "type": "text",
+      "text": "stockmarket.book.entry.tablet.text"
+    },
+    {
+      "type": "spotlight",
+      "item": "stockmarket:stock_terminal",
+      "text": "stockmarket.book.entry.tablet.spot"
+    },
+    {
+      "type": "crafting",
+      "recipe": "stockmarket:stock_terminal"
+    }
+  ]
+}

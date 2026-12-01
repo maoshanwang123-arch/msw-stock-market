@@ -1,0 +1,23 @@
+{
+  "criteria": {
+    "granted": {
+      "trigger": "minecraft:tick"
+    }
+  },
+  "display": {
+    "background": "minecraft:textures/gui/advancements/backgrounds/stone.png",
+    "icon": {
+      "id": "stockmarket:stock_terminal"
+    },
+    "title": {
+      "translate": "advancement.stockmarket.root.title"
+    },
+    "description": {
+      "translate": "advancement.stockmarket.root.desc"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  }
+}

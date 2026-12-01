@@ -1,0 +1,16 @@
+pluginManagement {
+    repositories {
+        mavenLocal()
+        gradlePluginPortal()
+        // 官方源（构建工具链只在这里，需能访问；国内需配代理）
+        maven { name = 'NeoForged'; url = 'https://maven.neoforged.net/releases' }
+        // 国内镜像兜底
+        maven { name = 'SJTU NeoForged Mirror'; url = 'https://mirror.sjtu.edu.cn/bmclapi/' }
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
+}
+
+rootProject.name = 'stockmarket'

@@ -1,0 +1,121 @@
+plugins {
+    id 'java-library'
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = mod_version
+group = mod_group_id
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+    // 本地预置仓库：用 curl 预先下好的大文件放在这里，绕开 Gradle 的 TLS 抖动
+    maven { name = 'LocalPreload'; url = uri("${projectDir}/local-maven") }
+    // 官方源（构建工具链只在这里，需能访问；国内需配代理）
+    // 用 content 过滤，让它只负责 net.neoforged 系列，其余通用库交给 mavenCentral
+    maven {
+        name = 'NeoForged'
+        url = 'https://maven.neoforged.net/releases'
+        content {
+            includeGroup 'net.neoforged'
+            includeGroup 'net.neoforged.installertools'
+            includeGroup 'net.neoforged.jst'
+            includeGroup 'io.codechicken'
+            includeGroup 'net.minecraftforge'
+            includeGroup 'net.neoforged.moddev'
+            includeGroup 'net.neoforged.nfrtgradle'
+        }
+    }
+    // 国内镜像兜底
+    maven { name = 'SJTU NeoForged Mirror'; url = 'https://mirror.sjtu.edu.cn/bmclapi/' }
+}
+
+base {
+    archivesName = mod_id
+}
+
+dependencies {
+    // NeoForge 的 moddev-config 要求 binarypatcher:2.1.2:fatjar，但 ModDevGradle 只预置了 4.0.12。
+    // 显式声明让 nfrt 的 artifact manifest 收录它，从而从本地仓库取用，不再联网。
+    neoFormRuntimeExternalTools('net.neoforged.installertools:binarypatcher:2.1.2:fatjar') {
+        transitive = false
+    }
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    enable {
+        version = neo_version
+        // 跳过 NeoForm 反编译/重编译，直接对编译产物做二进制补丁，减少网络下载
+        disableRecompilation = true
+    }
+
+    runs {
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            systemProperty 'forge.logging.console.level', 'debug'
+        }
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+    }
+
+    mods {
+        stockmarket {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+tasks.withType(ProcessResources).configureEach {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand replaceProperties
+    }
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}

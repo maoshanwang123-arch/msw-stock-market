@@ -1,0 +1,23 @@
+{
+  "criteria": {
+    "granted": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "stockmarket:bank_card_titanium"
+    },
+    "title": {
+      "translate": "advancement.stockmarket.card_titanium.title"
+    },
+    "description": {
+      "translate": "advancement.stockmarket.card_titanium.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "stockmarket:root"
+}

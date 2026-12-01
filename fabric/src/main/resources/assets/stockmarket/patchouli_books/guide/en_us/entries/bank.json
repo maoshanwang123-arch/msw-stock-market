@@ -1,0 +1,16 @@
+{
+  "name": "stockmarket.book.entry.bank.name",
+  "icon": "stockmarket:musang_card",
+  "category": "stockmarket:finance",
+  "pages": [
+    {
+      "type": "text",
+      "text": "stockmarket.book.entry.bank.text"
+    },
+    {
+      "type": "spotlight",
+      "item": "stockmarket:musang_card",
+      "text": "stockmarket.tooltip.musang"
+    }
+  ]
+}

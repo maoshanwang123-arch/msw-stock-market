@@ -1,0 +1,11 @@
+{
+  "name": "stockmarket.book.entry.guide.name",
+  "icon": "minecraft:book",
+  "category": "stockmarket:start",
+  "pages": [
+    {
+      "type": "text",
+      "text": "stockmarket.book.entry.guide.text"
+    }
+  ]
+}

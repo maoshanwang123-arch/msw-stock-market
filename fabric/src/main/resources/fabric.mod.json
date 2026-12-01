@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "stockmarket",
+  "version": "${version}",
+  "name": "猫山王的股市 / MSW Stock Market",
+  "description": "MSW Stock Market: stocks, exchange, bank and leaderboards on the King Cat Tablet.",
+  "authors": ["MSW"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.example.stockmarket.StockMarketMod"],
+    "client": ["com.example.stockmarket.client.StockClientFabric"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "patchouli": "*"
+  }
+}
+

@@ -1,0 +1,16 @@
+{
+  "name": "stockmarket.book.entry.cards.name",
+  "icon": "stockmarket:note_1w",
+  "category": "stockmarket:finance",
+  "pages": [
+    {
+      "type": "text",
+      "text": "stockmarket.book.entry.cards.text"
+    },
+    {
+      "type": "spotlight",
+      "item": "stockmarket:note_1000",
+      "text": "stockmarket.book.entry.cards.note"
+    }
+  ]
+}

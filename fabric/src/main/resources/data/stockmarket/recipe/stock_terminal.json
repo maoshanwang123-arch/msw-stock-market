@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "RRR",
+    "III"
+  ],
+  "key": {
+    "C": { "item": "minecraft:cobblestone" },
+    "R": { "item": "minecraft:redstone" },
+    "I": { "item": "minecraft:iron_ingot" }
+  },
+  "result": {
+    "id": "stockmarket:stock_terminal",
+    "count": 1
+  }
+}

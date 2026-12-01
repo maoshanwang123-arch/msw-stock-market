@@ -1,0 +1,23 @@
+{
+  "criteria": {
+    "granted": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "stockmarket:bank_card_black_gold"
+    },
+    "title": {
+      "translate": "advancement.stockmarket.card_black_gold.title"
+    },
+    "description": {
+      "translate": "advancement.stockmarket.card_black_gold.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "stockmarket:root"
+}

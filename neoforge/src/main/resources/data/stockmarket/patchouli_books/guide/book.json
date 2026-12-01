@@ -1,0 +1,28 @@
+{
+  "name": "stockmarket.book.name",
+  "subtitle": "stockmarket.book.subtitle",
+  "landing_text": "stockmarket.book.landing",
+  "i18n": true,
+  "version": 1,
+  "book_texture": "patchouli:textures/gui/book_brown.png",
+  "model": "patchouli:book_brown",
+  "show_progress": false,
+  "categories": [
+    "stockmarket:start",
+    "stockmarket:finance",
+    "stockmarket:social"
+  ],
+  "entries": [
+    "stockmarket:tablet",
+    "stockmarket:guide",
+    "stockmarket:stocks",
+    "stockmarket:exchange",
+    "stockmarket:bank",
+    "stockmarket:cards",
+    "stockmarket:chat",
+    "stockmarket:market"
+  ],
+  "use_resource_pack": true,
+  "dont_generate_book": false,
+  "creative_tab": "stockmarket:catking"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "stockmarket.book.entry.exchange.name",
+  "icon": "minecraft:emerald",
+  "category": "stockmarket:finance",
+  "pages": [
+    {
+      "type": "text",
+      "text": "stockmarket.book.entry.exchange.text"
+    }
+  ]
+}
