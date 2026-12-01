@@ -1,0 +1,26 @@
+name: Sync current source
+on:
+  push:
+    paths:
+      - 'sync/trigger.txt'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and extract source
+        run: |
+          curl -fsSL "https://aka.doubaocdn.com/s/FxKTRK6NDi" -o /tmp/src.tar.gz
+          mkdir -p /tmp/src
+          tar -xzf /tmp/src.tar.gz -C /tmp/src
+          rsync -a /tmp/src/ ./
+      - name: Commit source and remove temporary workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git rm -f .github/workflows/sync-source.yml sync/trigger.txt
+          git add -A
+          git commit -m "Sync complete 1.3.0 source"
+          git push origin HEAD:main
