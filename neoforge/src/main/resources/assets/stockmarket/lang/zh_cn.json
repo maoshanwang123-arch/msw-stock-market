@@ -285,4 +285,15 @@
   "stockmarket.msg.loan.clear": "贷款已还清（本次还了 %s 积分）。",
   "stockmarket.msg.loan.part": "还了 %s 积分，还剩 %s 没还。",
   "stockmarket.msg.loan.poor": "积分不够，还剩 %s 没还。"
+,
+  "stockmarket.app.news": "新闻",
+  "stockmarket.app.news.sub": "每天两条",
+  "stockmarket.news.day": "第 %s 天",
+  "stockmarket.news.tag": "第%s天",
+  "stockmarket.news.older": "更早",
+  "stockmarket.news.newer": "更新",
+  "stockmarket.news.page": "%s / %s",
+  "stockmarket.news.footer": "每天两条，旧闻可以往前翻",
+  "stockmarket.book.entry.news.name": "新闻与股价",
+  "stockmarket.book.entry.news.text": "平板里的「新闻」每天更新两条。八成跟某只股票有关，两成是纯八卦，跟股价毫无关系。\n跟股票有关的那部分里，约四分之一会带来 7%–16% 的次日波动，其余是 0.1%–4% 的小波动。\n影响在新闻发布后的第二天开盘兑现——昨天的坏消息，今天才砸在股价上。\n平板里不会提示哪条有影响、影响多少，判断只能靠你自己。"
 }

@@ -1,0 +1,11 @@
+{
+  "name": "stockmarket.book.entry.news.name",
+  "icon": "minecraft:paper",
+  "category": "stockmarket:finance",
+  "pages": [
+    {
+      "type": "text",
+      "text": "stockmarket.book.entry.news.text"
+    }
+  ]
+}

@@ -39,6 +39,8 @@ public class StockMarketData {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public long lastDay = 0;
+    /** 新闻已经结算到哪一天；新闻内容按天号确定生成，不必存文本。 */
+    public int newsAppliedDay = 0;
     /** 存档数据版本，用于一次性升级迁移（老存档没有这个字段，默认 0）。 */
     public int version = 0;
     public List<Stock> stocks = new ArrayList<>();
@@ -305,9 +307,12 @@ public class StockMarketData {
             pd.dayPnl = pd.assetsBase == null ? 0 : now - pd.assetsBase;
             pd.assetsBase = now;
         }
-        // 1) 股票随机波动
+        // 1) 股票随机波动；但当天有新闻砸中的票只走新闻，不再叠加随机游走
         for (Stock s : stocks) s.prevPrice = s.price;
-        for (Stock s : stocks) randomWalk(s);
+        java.util.Set<String> shocked = applyNews((int) lastDay);
+        for (Stock s : stocks) {
+            if (!shocked.contains(s.id)) randomWalk(s);
+        }
         // 2) 卡里的钱吃利息：每张卡各自结算，每天随机 0.01% ~ 0.1%
         for (PlayerData pd : players.values()) {
             if (pd.cards == null) continue;
@@ -408,6 +413,41 @@ public class StockMarketData {
     private double clampPrice(double prev, double price, double limit) {
         price = Math.max(prev * (1 - limit), Math.min(prev * (1 + limit), price));
         return Math.max(10.0, Math.min(1_000_000.0, price));
+    }
+
+    /**
+     * 新闻兑现：前一天的两条新闻，今天开盘直接体现在股价上。
+     * 新闻只按天号确定性生成，所以不存内容，只记 newsAppliedDay（结算到哪天了）；
+     * 新闻影响的票当天跳过随机游走，免得 ±16% 的新闻被随机波动冲淡。
+     * 返回被新闻影响过的股票 id，调用方据此跳过随机游走。
+     */
+    private java.util.Set<String> applyNews(int today) {
+        java.util.Set<String> shocked = new java.util.HashSet<>();
+        if (newsAppliedDay >= today) return shocked;
+        int newsDay = today - 1;
+        if (newsDay >= 0) {
+            for (int idx : NewsPool.forDay(newsDay)) {
+                NewsPool.Item it = NewsPool.get(idx);
+                if (it.stock() < 0 || it.pct() == 0.0) continue;
+                Stock s = stockById(NewsPool.IDS[it.stock()]);
+                if (s == null || shocked.contains(s.id)) continue;
+                double anchor = s.anchor > 0 ? s.anchor : BASE_PRICE;
+                double p = s.price * (1.0 + it.pct());
+                // 新闻可以越过当天的随机涨跌停，但不许把价格打到负数或者离谱
+                s.price = Math.max(BASE_PRICE * 0.05, Math.min(anchor * 60.0, p));
+                s.pushClose(s.price);
+                shocked.add(s.id);
+            }
+        }
+        newsAppliedDay = today;
+        return shocked;
+    }
+
+    private Stock stockById(String id) {
+        for (Stock s : stocks) {
+            if (s.id.equals(id)) return s;
+        }
+        return null;
     }
 
     /** 某只股票的全服持股排行数据，随快照一起发给客户端。 */

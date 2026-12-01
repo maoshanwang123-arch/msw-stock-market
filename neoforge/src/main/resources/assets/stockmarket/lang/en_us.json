@@ -285,4 +285,15 @@
   "stockmarket.msg.loan.clear": "Loan repaid in full (%s points paid).",
   "stockmarket.msg.loan.part": "Paid %s points, %s still owed.",
   "stockmarket.msg.loan.poor": "Not enough points; %s still owed."
+,
+  "stockmarket.app.news": "News",
+  "stockmarket.app.news.sub": "Two a day",
+  "stockmarket.news.day": "Day %s",
+  "stockmarket.news.tag": "D%s",
+  "stockmarket.news.older": "Older",
+  "stockmarket.news.newer": "Newer",
+  "stockmarket.news.page": "%s / %s",
+  "stockmarket.news.footer": "Two a day; older issues can be paged back",
+  "stockmarket.book.entry.news.name": "News & Prices",
+  "stockmarket.book.entry.news.text": "The News app on the tablet posts two stories a day. About 80% concern a listed company; the other 20% are pure gossip with no market effect.\nOf the market-related ones, roughly a quarter move the stock 7%–16% the next day, the rest 0.1%–4%.\nThe move is settled at the next day's open — yesterday's bad news hits the price today.\nThe tablet never tells you which story matters or by how much; you have to judge it yourself."
 }

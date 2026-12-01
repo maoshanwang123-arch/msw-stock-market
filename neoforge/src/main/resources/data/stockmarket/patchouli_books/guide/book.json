@@ -20,7 +20,8 @@
     "stockmarket:bank",
     "stockmarket:cards",
     "stockmarket:chat",
-    "stockmarket:market"
+    "stockmarket:market",
+    "stockmarket:news"
   ],
   "use_resource_pack": true,
   "dont_generate_book": false,
