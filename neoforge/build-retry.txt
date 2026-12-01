@@ -1,0 +1,28 @@
+===== 第 1 轮 17:22:39 =====
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':createMinecraftArtifacts'.
+> Error while evaluating property 'artifactManifestEntries' of task ':createMinecraftArtifacts'.
+   > Could not resolve all artifacts for configuration ':neoFormRuntimeDependenciesNeoForgeClasses'.
+      > Could not download neoforge-21.1.268-userdev.jar (net.neoforged:neoforge:21.1.268)
+         > Could not get resource 'https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.268/neoforge-21.1.268-userdev.jar'.
+            > Could not GET 'https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.268/neoforge-21.1.268-userdev.jar'.
+               > The server may not support the client's requested TLS protocol versions: (TLSv1.2, TLSv1.3). You may need to configure the client to allow other protocols to be used. For more on this, please refer to https://docs.gradle.org/8.10.1/userguide/build_environment.html#sec:gradle_system_properties in the Gradle documentation.
+                  > Remote host terminated the handshake
+      > Could not download vineflower-1.10.1.jar (org.vineflower:vineflower:1.10.1)
+         > Could not get resource 'https://maven.neoforged.net/releases/org/vineflower/vineflower/1.10.1/vineflower-1.10.1.jar'.
+            > Could not GET 'https://maven.neoforged.net/releases/org/vineflower/vineflower/1.10.1/vineflower-1.10.1.jar'.
+               > The server may not support the client's requested TLS protocol versions: (TLSv1.2, TLSv1.3). You may need to configure the client to allow other protocols to be used. For more on this, please refer to https://docs.gradle.org/8.10.1/userguide/build_environment.html#sec:gradle_system_properties in the Gradle documentation.
+                  > Remote host terminated the handshake
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 26s
+===== 第 1 轮 失败(exit 1) =====
+===== 第 2 轮 17:23:10 =====

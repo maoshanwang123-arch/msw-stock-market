@@ -80,8 +80,8 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
     private int currentTab = -1;
     /** true = 从 ATM 机打开：桌面上只有银行卡和猫山王两个应用。 */
     private final boolean atmMode;
-    /** 终端桌面：行情、兑换、账户、排行。 */
-    private static final int[] TERMINAL_APPS = {0, 1, 2, 4};
+    /** 终端桌面：行情、兑换、账户、贷款、排行。 */
+    private static final int[] TERMINAL_APPS = {0, 1, 2, 3, 4};
     /** ATM 桌面：银行卡、猫山王卡。 */
     private static final int[] ATM_APPS = {6, 7};
     /** 桌面格子：三列，宽 100 高 66，一行三个刚好铺满内宽。 */
@@ -89,6 +89,8 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
     private static final int TILE_H = 66;
     /** 猫山王应用里正在输的密码。 */
     private String pinBuf = "";
+    /** 贷款页里正在输的金额（最多 7 位，一百万）。 */
+    private String loanBuf = "";
     /** 当前这张卡是否已经用密码解锁：换卡、返回桌面都会重新锁上。 */
     private boolean unlocked = false;
     /** 密码输错之类的红字提示，下一次按键就清掉。 */
@@ -196,6 +198,7 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
             case 1 -> layoutExchange(s);
             case 2 -> {
             }
+            case 3 -> layoutLoan(s);
             case 4 -> layoutBoard(s);
             case 6 -> layoutCards(s);
             case 7 -> layoutMusang(s);
@@ -211,19 +214,67 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
         int total = apps.length + reg;
         for (int i = 0; i < apps.length; i++) {
             int[] p = tilePos(i, total);
-            btn(9100 + apps[i], p[0], p[1], TILE_W, TILE_H, "", Style.QUIET, true, false);
+            btn(9100 + apps[i], p[0], p[1], tileW(total), tileH(total), "", Style.QUIET, true, false);
         }
         for (int j = 0; j < reg; j++) {
             int[] p = tilePos(apps.length + j, total);
-            btn(9600 + j, p[0], p[1], TILE_W, TILE_H, "", Style.QUIET, true, false);
+            btn(9600 + j, p[0], p[1], tileW(total), tileH(total), "", Style.QUIET, true, false);
+        }
+        // 有未读私聊时，桌面底下挂一条“你有一条消息”，点它直接进猫信
+        int unread = unreadCount();
+        if (unread > 0) {
+            btn(9800, 12, 220, PANEL_W - 24, 18,
+                    tr("stockmarket.home.msg") + " · " + unread, Style.SECONDARY, true, false);
         }
     }
 
-    /** 一行三个，最多两行；只有一行时往下挪一点，别贴着标题。 */
+    /** 桌面格子的尺寸：应用多了就换四列，免得第三行戳出面板。 */
+    private static int tileW(int total) {
+        return total > 6 ? 72 : TILE_W;
+    }
+
+    private static int tileH(int total) {
+        return total > 6 ? 56 : TILE_H;
+    }
+
+    /** 一行三个，最多两行；应用超过六个改一行四个，只有一行时往下挪一点，别贴着标题。 */
     private static int[] tilePos(int i, int total) {
+        if (total > 6) {
+            int tw = tileW(total);
+            int gap = (308 - 4 * tw) / 3;
+            return new int[]{16 + (i % 4) * (tw + gap), 72 + (i / 4) * 64};
+        }
         int rows = Math.max(1, (total + 2) / 3);
         int base = rows <= 1 ? 104 : 74;
         return new int[]{16 + (i % 3) * 106, base + (i / 3) * 74};
+    }
+
+    /** 挂上来的应用里有几个未读（猫信的私聊未读数）。 */
+    private int unreadCount() {
+        int n = 0;
+        for (TabletAppRegistry.App a : TabletAppRegistry.list(atmMode)) {
+            if (a.badge == null) continue;
+            Integer v = a.badge.get();
+            if (v != null && v > n) n = v;
+        }
+        return n;
+    }
+
+    /** 未读最多的那个应用在桌面上的下标，点提示条就开它。 */
+    private int unreadAppIndex() {
+        List<TabletAppRegistry.App> list = TabletAppRegistry.list(atmMode);
+        int best = -1;
+        int bestN = 0;
+        for (int i = 0; i < list.size(); i++) {
+            TabletAppRegistry.App a = list.get(i);
+            if (a.badge == null) continue;
+            Integer v = a.badge.get();
+            if (v != null && v > bestN) {
+                bestN = v;
+                best = i;
+            }
+        }
+        return best;
     }
 
     private static String appKey(int app) {
@@ -231,6 +282,7 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
             case 0 -> "stockmarket.app.market";
             case 1 -> "stockmarket.app.exchange";
             case 2 -> "stockmarket.app.account";
+            case 3 -> "stockmarket.app.loan";
             case 4 -> "stockmarket.app.board";
             case 6 -> "stockmarket.app.cards";
             default -> "stockmarket.app.musang";
@@ -251,9 +303,9 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
                     true, s != null && s.qtyIdx() == i);
         }
         if (s == null) return;
-        int n = Math.min(6, s.stocks().size());
+        int n = Math.min(8, s.stocks().size());
         for (int i = 0; i < n; i++) {
-            btn(9300 + i, 10, 88 + i * 24, PANEL_W - 20, 22, "", Style.QUIET, true, false);
+            btn(9300 + i, 10, 84 + i * 18, PANEL_W - 20, 17, "", Style.QUIET, true, false);
         }
     }
 
@@ -283,18 +335,21 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
         }
     }
 
-    /** 银行卡应用：七张装饰卡，卡内余额到门槛就能免费领。 */
+    /** 银行卡应用：七档卡面，存款到门槛可以花 1000 积分把身上的卡换成那一档，底下是办卡的密码框。 */
     private void layoutCards(SyncPayload s) {
         long balance = s == null ? 0 : s.savings();
         CardTier[] tiers = CardTier.values();
         for (int i = 0; i < tiers.length; i++) {
             boolean ok = balance >= tiers[i].cost;
-            btn(600 + i, 264, 68 + i * 18 + 1, 64, 15,
-                    tr(ok ? "stockmarket.card.claim" : "stockmarket.card.locked"), Style.SECONDARY, ok, false);
+            btn(600 + i, 252, 68 + i * 15, 72, 14,
+                    tr(ok ? "stockmarket.card.swap" : "stockmarket.card.locked"), Style.SECONDARY, ok, false);
         }
+        // 换回默认猫山王卡面：免费
+        btn(607, 12, 224, 132, 16, tr("stockmarket.card.default"), Style.SECONDARY,
+                s != null && !s.cards().isEmpty(), false);
         // 办卡：密码在银行卡页直接敲，按钮 id 里带着这四位
         int pin = pinBuf.length() == 4 ? Integer.parseInt(pinBuf) : 0;
-        btn(20000 + pin, 136, 212, 76, 16, tr("stockmarket.musang.open"), Style.PRIMARY,
+        btn(20000 + pin, 136, 190, 76, 16, tr("stockmarket.musang.open"), Style.PRIMARY,
                 pinBuf.length() == 4, false);
     }
 
@@ -333,6 +388,36 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
                     Style.SECONDARY, unlocked, false);
         }
         btn(690, 264, 222, 58, 18, tr("stockmarket.note.cash"), Style.SECONDARY, true, false);
+    }
+
+    /** 贷款应用：信用分五维明细、额度、输入框申请、还款。 */
+    private void layoutLoan(SyncPayload s) {
+        long limit = s == null ? StockMarketData.LOAN_MIN : s.creditLimit();
+        // 快捷金额：一万 / 五万 / 十万 / 借满
+        long[] quick = {10_000L, 50_000L, 100_000L, 0L};
+        String[] key = {"stockmarket.loan.q1", "stockmarket.loan.q5", "stockmarket.loan.q10",
+                "stockmarket.loan.qmax"};
+        for (int i = 0; i < quick.length; i++) {
+            btn(9810 + i, 12 + i * 78, 110, 74, 14, tr(key[i]), Style.PILL, true, false);
+        }
+        long want = loanAmount();
+        long amt = want <= 0 ? limit : want;
+        // id 里直接带上金额：点一下就按这个数申请，不需要再发一个数据包
+        btn(StockMarketData.LOAN_ID_BASE + (int) Math.min(amt, StockMarketData.LOAN_MAX),
+                130, 216, 76, 18, tr("stockmarket.loan.apply"), Style.PRIMARY,
+                want == 0 || (want >= StockMarketData.LOAN_MIN && want <= limit), false);
+        btn(9801, 212, 216, 110, 18, tr("stockmarket.loan.repay"), Style.SECONDARY,
+                s != null && s.loanOwed() > 0, false);
+    }
+
+    /** 输入框里的数字，空着或非法都当 0（0 = 借满额度）。 */
+    private long loanAmount() {
+        if (loanBuf.isEmpty()) return 0;
+        try {
+            return Long.parseLong(loanBuf);
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     private void layoutBoard(SyncPayload s) {
@@ -548,6 +633,7 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
                 case 0 -> drawMarket(g, x, y, v, mouseX, mouseY);
                 case 1 -> drawExchange(g, x, y);
                 case 2 -> drawAccount(g, x, y, v);
+                case 3 -> drawLoan(g, x, y, viewSnap);
                 case 4 -> drawBoard(g, x, y, v);
                 case 6 -> drawCards(g, x, y);
                 case 7 -> drawMusang(g, x, y, v);
@@ -567,29 +653,29 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
         }
         g.drawString(this.font, tr("stockmarket.qty"), x + 14, y + 60, MUTE, false);
 
-        int n = Math.min(6, v.name.length);
+        int n = Math.min(8, v.name.length);
         for (int i = 0; i < n; i++) {
-            int rowY = y + 88 + i * 24;
+            int rowY = y + 84 + i * 18;
             SyncPayload.StockSnapshot st = viewSnap.stocks().get(i);
             boolean canBuy = st.price() >= StockMarketData.MIN_BUY_PRICE;
-            boolean hovered = mx >= x + 10 && mx <= x + PANEL_W - 10 && my >= rowY && my <= rowY + 22;
+            boolean hovered = mx >= x + 10 && mx <= x + PANEL_W - 10 && my >= rowY && my <= rowY + 16;
 
             int bg = hovered ? HOVER : (((i & 1) == 1) ? ZEBRA : 0);
-            if (bg != 0) roundFill(g, x + 10, rowY, x + PANEL_W - 10, rowY + 22, bg, R_BTN);
+            if (bg != 0) roundFill(g, x + 10, rowY, x + PANEL_W - 10, rowY + 16, bg, R_BTN);
 
-            g.drawString(this.font, v.name[i], x + 16, rowY + 3, canBuy ? TEXT : 0xFFB9BDC4, false);
-            badge(g, tagText(st.tag()), x + 16 + v.nameW[i] + 6, rowY + 2, tagColor(st.tag()));
-            right(g, v.price[i], x + 302, rowY + 3, canBuy ? TEXT : DOWN);
+            g.drawString(this.font, v.name[i], x + 16, rowY + 4, canBuy ? TEXT : 0xFFB9BDC4, false);
+            badge(g, tagText(st.tag()), x + 16 + v.nameW[i] + 6, rowY + 3, tagColor(st.tag()));
+            right(g, v.price[i], x + 258, rowY + 4, canBuy ? TEXT : DOWN);
+
             double limit = StockProfile.byName(st.tag()).limit;
+            String chgColorText = v.chg[i];
             if (st.prevPrice() > 0 && st.price() >= st.prevPrice() * (1 + limit) - 1e-6) {
-                right(g, tr("stockmarket.limit_up"), x + 264, rowY + 13, GOLD);
+                right(g, tr("stockmarket.limit_up"), x + 322, rowY + 4, GOLD);
             } else if (st.prevPrice() > 0 && st.price() <= st.prevPrice() * (1 - limit) + 1e-6) {
-                right(g, tr("stockmarket.limit_down"), x + 264, rowY + 13, DOWN);
+                right(g, tr("stockmarket.limit_down"), x + 322, rowY + 4, DOWN);
+            } else {
+                right(g, chgColorText, x + 322, rowY + 4, v.chgColor[i]);
             }
-            right(g, "›", x + 322, rowY + 6, MUTE);
-
-            g.drawString(this.font, v.hold[i], x + 16, rowY + 13, MUTE, false);
-            right(g, v.chg[i], x + 322, rowY + 13, v.chgColor[i]);
         }
     }
 
@@ -734,6 +820,87 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
         right(g, value, x + 320, rowY, color);
     }
 
+    /** 贷款应用：上面信用分 + 五维明细，中间这笔贷款的状态，底下金额输入框和申请/还款。 */
+    private void drawLoan(GuiGraphics g, int x, int y, SyncPayload s) {
+        if (s == null) return;
+        card(g, x + 12, y + 58, PANEL_W - 24, 48);
+
+        // 左边大号信用分（整数 1~100）
+        g.pose().pushPose();
+        g.pose().translate(x + 22, y + 66, 0);
+        g.pose().scale(2.2f, 2.2f, 1f);
+        g.drawString(this.font, String.valueOf(s.credit()), 0, 0, creditColor(s.credit()), false);
+        g.pose().popPose();
+        g.drawString(this.font, tr("stockmarket.loan.score"), x + 22, y + 94, MUTE, false);
+        right(g, tr("stockmarket.loan.limit") + " " + shortNum(s.creditLimit()), x + 320, y + 66, GOLD_TEXT);
+        String level = creditLevel(s.credit());
+        right(g, level, x + 320, y + 82, creditColor(s.credit()));
+        if (s.loanOwed() > 0) {
+            right(g, tr("stockmarket.loan.owe_short") + " " + shortNum(s.loanOwed()), x + 320, y + 94, SUB);
+        }
+
+        // 五个维度：标签 + 进度条 + 分值
+        int[] vals = {s.creditWealth(), s.creditBank(), s.creditActivity(), s.creditRepay(), s.creditTenure()};
+        String[] key = {"stockmarket.loan.dim.wealth", "stockmarket.loan.dim.bank", "stockmarket.loan.dim.trade",
+                "stockmarket.loan.dim.repay", "stockmarket.loan.dim.age"};
+        for (int i = 0; i < vals.length; i++) {
+            int rowY = y + 130 + i * 12;
+            g.drawString(this.font, tr(key[i]), x + 16, rowY, SUB, false);
+            int bx = x + 96;
+            int bw = 196;
+            g.fill(bx, rowY + 4, bx + bw, rowY + 7, 0x12FFFFFF);
+            int fill = Math.max(0, Math.min(bw, bw * vals[i] / 100));
+            g.fill(bx, rowY + 4, bx + fill, rowY + 7, vals[i] >= 70 ? UP : (vals[i] >= 40 ? GOLD : 0xFF9AA3AE));
+            right(g, String.valueOf(vals[i]), x + 322, rowY, vals[i] >= 70 ? SOFT_GREEN : SUB);
+        }
+
+        // 贷款状态条：没借就写“没贷款 + 你能借多少”，借了写欠款、日息、到期
+        card(g, x + 12, y + 190, PANEL_W - 24, 22);
+        if (s.loanOwed() <= 0) {
+            g.drawString(this.font, tr("stockmarket.loan.none"), x + 20, y + 194, MUTE, false);
+            right(g, tr("stockmarket.loan.can", shortNum(s.creditLimit())), x + 320, y + 194, SOFT_GREEN);
+        } else {
+            g.drawString(this.font, tr("stockmarket.loan.owe") + " " + shortNum(s.loanOwed()),
+                    x + 20, y + 194, s.loanOverdue() ? DOWN : TEXT, false);
+            String rate = String.format(Locale.ROOT, "%.2f%%", s.loanRate() * 100);
+            g.drawString(this.font, tr("stockmarket.loan.rate") + " " + rate, x + 132, y + 194, SUB, false);
+            String due = s.loanOverdue() ? tr("stockmarket.loan.overdue")
+                    : tr("stockmarket.loan.days", s.loanDaysLeft());
+            right(g, due, x + 320, y + 194, s.loanOverdue() ? DOWN : GOLD_TEXT);
+        }
+
+        // 金额输入框
+        loanField(g, x + 12, y + 216, 114);
+    }
+
+    /** 金额输入框：空着显示“借满”，有数字就右对齐，光标在末尾闪。 */
+    private void loanField(GuiGraphics g, int x, int y, int w) {
+        int h = 18;
+        roundFill(g, x, y, x + w, y + h, SURFACE, R_PILL);
+        roundBorder(g, x, y, x + w, y + h, loanBuf.isEmpty() ? SURFACE_EDGE : 0x5AE7BC68, R_PILL);
+        String text = loanBuf.isEmpty() ? tr("stockmarket.loan.full") : fmt(loanAmount());
+        g.drawString(this.font, text, x + 8, y + 5, loanBuf.isEmpty() ? MUTE : TEXT, false);
+        if ((System.currentTimeMillis() / 500L) % 2L == 0L) {
+            int cx = x + 8 + this.font.width(text);
+            g.fill(cx + 1, y + 4, cx + 2, y + h - 4, 0xFFE7BC68);
+        }
+    }
+
+    private static int creditColor(int score) {
+        if (score >= 80) return 0xFF56D98D;
+        if (score >= 55) return GOLD;
+        if (score >= 30) return 0xFFE0A85E;
+        return 0xFFFF6E6E;
+    }
+
+    private String creditLevel(int score) {
+        if (score >= 85) return tr("stockmarket.loan.level.s");
+        if (score >= 70) return tr("stockmarket.loan.level.a");
+        if (score >= 50) return tr("stockmarket.loan.level.b");
+        if (score >= 30) return tr("stockmarket.loan.level.c");
+        return tr("stockmarket.loan.level.d");
+    }
+
     private void drawBoard(GuiGraphics g, int x, int y, View v) {
         if (v.boardName == null || v.boardName.length == 0) {
             centered(g, tr("stockmarket.board.empty"), x + PANEL_W / 2, y + 150, MUTE);
@@ -760,30 +927,35 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
         }
     }
 
-    /** 银行卡应用：七张装饰卡，写完门槛和已领数量，底下是办卡的密码框。 */
+    /** 银行卡应用：七档卡面、门槛与换卡面费用，底下是办卡的密码框。 */
     private void drawCards(GuiGraphics g, int x, int y) {
-        g.drawString(this.font, tr("stockmarket.cards.hint"), x + 14, y + 60, MUTE, false);
+        g.drawString(this.font, tr("stockmarket.cards.hint"), x + 14, y + 58, MUTE, false);
+        if (viewSnap != null && viewSnap.cards() != null && !viewSnap.cards().isEmpty()) {
+            int sel = Math.max(0, Math.min(viewSnap.cardIdx(), viewSnap.cards().size() - 1));
+            String no = viewSnap.cards().get(sel).number();
+            String tail = no != null && no.length() >= 4 ? no.substring(no.length() - 4) : no;
+            right(g, tr("stockmarket.cards.selected") + " ****" + (tail == null ? "" : tail), x + 322, y + 58, GOLD_TEXT);
+        }
         long balance = viewSnap == null ? 0 : viewSnap.savings();
-        int[] counts = viewSnap == null ? null : viewSnap.cardCounts();
         CardTier[] tiers = CardTier.values();
         for (int i = 0; i < tiers.length; i++) {
-            int rowY = y + 68 + i * 18;
-            if ((i & 1) == 1) roundFill(g, x + 10, rowY, x + PANEL_W - 10, rowY + 17, ZEBRA, R_BTN);
+            int rowY = y + 68 + i * 15;
+            if ((i & 1) == 1) roundFill(g, x + 10, rowY - 1, x + PANEL_W - 10, rowY + 13, ZEBRA, R_BTN);
             boolean ok = balance >= tiers[i].cost;
-            String name = clip(cardNames[i], 96);
-            g.drawString(this.font, name, x + 16, rowY + 5, ok ? tierColor(i) : 0xFF7F858F, false);
+            String name = clip(cardNames[i], 92);
+            g.drawString(this.font, name, x + 16, rowY + 1, ok ? tierColor(i) : 0xFF7F858F, false);
             int gateX = x + 16 + this.font.width(name) + 8;
             String gate = tr("stockmarket.cards.gate") + " " + shortNum(tiers[i].cost);
-            g.drawString(this.font, clip(gate, 250 - gateX), gateX, rowY + 5, SUB, false);
-            int owned = counts != null && i < counts.length ? counts[i] : 0;
-            if (owned > 0) right(g, "×" + owned, x + 256, rowY + 5, GOLD_TEXT);
+            g.drawString(this.font, clip(gate, 240 - gateX), gateX, rowY + 1, MUTE, false);
         }
 
         // 办卡区：一条发丝线 + 四位密码槽 + 办卡按钮 + 工本费
-        g.fill(x + 10, y + 198, x + PANEL_W - 10, y + 199, 0x22FFFFFF);
-        g.drawString(this.font, tr("stockmarket.musang.pin_hint"), x + 12, y + 201, MUTE, false);
-        pinField(g, x + 12, y + 212, 116);
-        right(g, tr("stockmarket.cards.fee") + " " + shortNum(StockMarketData.CARD_FEE), x + 322, y + 216, SUB);
+        g.fill(x + 10, y + 178, x + PANEL_W - 10, y + 179, 0x22FFFFFF);
+        g.drawString(this.font, tr("stockmarket.musang.pin_hint"), x + 12, y + 180, MUTE, false);
+        pinField(g, x + 12, y + 190, 116);
+        right(g, tr("stockmarket.cards.fee") + " " + shortNum(StockMarketData.CARD_FEE), x + 322, y + 194, SUB);
+        g.drawString(this.font, tr("stockmarket.cards.skin_hint") + " " + shortNum(StockMarketData.SKIN_FEE),
+                x + 150, y + 228, MUTE, false);
     }
 
     /**
@@ -839,7 +1011,8 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
                 state = pinMsg;
                 color = DOWN;
             } else if (!c.held()) {
-                state = tr("stockmarket.musang.lost");
+                state = tr("stockmarket.musang.lost") + " · " + tr("stockmarket.musang.reissue") + " "
+                        + shortNum(StockMarketData.REISSUE_FEE);
                 color = DOWN;
             } else if (unlocked) {
                 state = tr("stockmarket.musang.unlocked") + " · " + tr("stockmarket.musang.balance") + " " + fmt(c.balance());
@@ -871,24 +1044,27 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
         int[] apps = atmMode ? ATM_APPS : TERMINAL_APPS;
         List<TabletAppRegistry.App> reg = TabletAppRegistry.list(atmMode);
         int total = apps.length + reg.size();
+        int tw = tileW(total);
+        int th = tileH(total);
         g.drawString(this.font, tr("stockmarket.app.title"), x + 14, y + 58, MUTE, false);
         right(g, tr("stockmarket.app.hint"), x + PANEL_W - 14, y + 58, MUTE);
         for (int i = 0; i < total; i++) {
             int[] p = tilePos(i, total);
             int tx = p[0];
             int ty = p[1];
-            boolean hover = mx >= x + tx && mx <= x + tx + TILE_W && my >= y + ty && my <= y + ty + TILE_H;
+            boolean hover = mx >= x + tx && mx <= x + tx + tw && my >= y + ty && my <= y + ty + th;
             if (hover) {
-                roundFill(g, x + tx, y + ty, x + tx + TILE_W, y + ty + TILE_H, 0x18E7BC68, R_CARD);
-                roundBorder(g, x + tx, y + ty, x + tx + TILE_W, y + ty + TILE_H, 0x44E7BC68, R_CARD);
+                roundFill(g, x + tx, y + ty, x + tx + tw, y + ty + th, 0x18E7BC68, R_CARD);
+                roundBorder(g, x + tx, y + ty, x + tx + tw, y + ty + th, 0x44E7BC68, R_CARD);
             } else {
-                roundFill(g, x + tx, y + ty, x + tx + TILE_W, y + ty + TILE_H, CARD_FILL, R_CARD);
-                roundBorder(g, x + tx, y + ty, x + tx + TILE_W, y + ty + TILE_H, CARD_EDGE, R_CARD);
-                g.fill(x + tx + R_CARD, y + ty + 1, x + tx + TILE_W - R_CARD, y + ty + 2, 0x0CFFFFFF);
+                roundFill(g, x + tx, y + ty, x + tx + tw, y + ty + th, CARD_FILL, R_CARD);
+                roundBorder(g, x + tx, y + ty, x + tx + tw, y + ty + th, CARD_EDGE, R_CARD);
+                g.fill(x + tx + R_CARD, y + ty + 1, x + tx + tw - R_CARD, y + ty + 2, 0x0CFFFFFF);
             }
             String name;
             String sub;
             ItemStack icon;
+            int badge = 0;
             if (i < apps.length) {
                 name = tr(appKey(apps[i]));
                 sub = tr(appSubKey(apps[i]));
@@ -898,11 +1074,24 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
                 name = tr(a.titleKey);
                 sub = tr(a.subKey);
                 icon = extraIcon(i, a);
+                if (a.badge != null) {
+                    Integer v = a.badge.get();
+                    if (v != null) badge = v;
+                }
             }
-            drawIcon(g, icon, x + tx + 34, y + ty + 8);
-            centered(g, clip(name, TILE_W - 8), x + tx + TILE_W / 2, y + ty + 42, hover ? GOLD_TEXT : TEXT);
-            centered(g, clip(sub, TILE_W - 8), x + tx + TILE_W / 2, y + ty + 54, MUTE);
+            drawIcon(g, icon, x + tx + (tw - 32) / 2, y + ty + (th > 60 ? 8 : 6));
+            centered(g, clip(name, tw - 8), x + tx + tw / 2, y + ty + th - 24, hover ? GOLD_TEXT : TEXT);
+            centered(g, clip(sub, tw - 8), x + tx + tw / 2, y + ty + th - 12, MUTE);
+            if (badge > 0) dot(g, x + tx + tw - 13, y + ty + 5, badge);
         }
+    }
+
+    /** 未读数小红点：一个圆底 + 数字，超过 99 就写 99+。 */
+    private void dot(GuiGraphics g, int x, int y, int count) {
+        String text = count > 99 ? "99+" : String.valueOf(count);
+        int w = Math.max(10, this.font.width(text) + 6);
+        roundFill(g, x - w / 2, y, x + w / 2, y + 10, 0xCCE5484D, 5);
+        g.drawString(this.font, text, x - this.font.width(text) / 2, y + 1, 0xFFFFFFFF, false);
     }
 
     /** 第三方应用的图标也缓存一份，别每帧去 new ItemStack。 */
@@ -952,6 +1141,7 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
             case 0 -> hint = detailIdx >= 0 ? tr("stockmarket.footer.detail") : tr("stockmarket.footer.market");
             case 1 -> hint = tr("stockmarket.footer.exchange");
             case 2 -> hint = tr("stockmarket.footer.account");
+            case 3 -> hint = tr("stockmarket.footer.loan");
             case 4 -> hint = boardFooter();
             case 6 -> hint = tr("stockmarket.footer.cards");
             default -> hint = tr("stockmarket.footer.musang");
@@ -1048,6 +1238,7 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
                         detailIdx = -1;
                         pinBuf = "";
                         pinMsg = "";
+                        loanBuf = "";
                         unlocked = false;
                         layoutDirty = true;
                     } else if (b.id >= 9100 && b.id < 9200) {
@@ -1055,6 +1246,7 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
                         detailIdx = -1;
                         pinBuf = "";
                         pinMsg = "";
+                        loanBuf = "";
                         unlocked = false;
                         layoutDirty = true;
                     } else if (b.id == 9400) {
@@ -1070,6 +1262,32 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
                         // 第三方应用：直接开它自己的界面，返回时回到这张桌面
                         Screen sub = TabletAppRegistry.open(b.id - 9600, atmMode, this);
                         if (sub != null && this.minecraft != null) this.minecraft.setScreen(sub);
+                    } else if (b.id == 9800) {
+                        // 桌面上的“你有一条消息”：先让应用自己准备（猫信要直接跳进那个人的私聊），再开它
+                        Runnable jump = TabletAppRegistry.messageJump;
+                        if (jump != null) jump.run();
+                        int idx = TabletAppRegistry.unreadIndex(atmMode);
+                        if (idx < 0) idx = unreadAppIndex();
+                        Screen sub = idx < 0 ? null : TabletAppRegistry.open(idx, atmMode, this);
+                        if (sub != null && this.minecraft != null) this.minecraft.setScreen(sub);
+                    } else if (b.id >= 9810 && b.id < 9814) {
+                        // 快捷金额：一万 / 五万 / 十万 / 借满，只在本地填进输入框
+                        loanBuf = switch (b.id) {
+                            case 9810 -> "10000";
+                            case 9811 -> "50000";
+                            case 9812 -> "100000";
+                            default -> "";
+                        };
+                        layoutDirty = true;
+                    } else if (b.id >= StockMarketData.LOAN_ID_BASE
+                            && b.id <= StockMarketData.LOAN_ID_BASE + StockMarketData.LOAN_MAX) {
+                        // 申请贷款：按钮 id 里带着金额，发过去就是借这个数
+                        click(b.id);
+                        loanBuf = "";
+                        layoutDirty = true;
+                    } else if (b.id == 9801) {
+                        click(b.id);
+                        layoutDirty = true;
                     } else if (b.id >= 710 && b.id < 716) {
                         // 换卡要重新输密码
                         unlocked = false;
@@ -1117,6 +1335,18 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
     /** 猫山王页里直接敲数字当密码框用，省掉原版 EditBox。 */
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (currentTab == 3) {
+            if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE) {
+                if (!loanBuf.isEmpty()) loanBuf = loanBuf.substring(0, loanBuf.length() - 1);
+                layoutDirty = true;
+                return true;
+            }
+            if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER
+                    || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+                submitLoan();
+                return true;
+            }
+        }
         if (pinPage()) {
             // 数字不在这里收：keyPressed 和 charTyped 会各触发一次，一次按键就会进两位。
             // 数字统一交给下面的 charTyped，这里只管删除和回车。
@@ -1148,6 +1378,14 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
         // 数字只在这里收：主键盘和小键盘都走 charTyped，输入法打字也不会漏
+        if (currentTab == 3) {
+            int digit = digitOf(codePoint);
+            if (digit >= 0 && loanBuf.length() < 7) {
+                loanBuf = loanBuf + digit;
+                layoutDirty = true;
+                return true;
+            }
+        }
         if (pinPage()) {
             int digit = digitOf(codePoint);
             if (digit >= 0) {
@@ -1165,6 +1403,18 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
         if (c >= '0' && c <= '9') return c - '0';
         if (c >= '\uFF10' && c <= '\uFF19') return c - '\uFF10';
         return -1;
+    }
+
+    /** 回车直接申请：空着借满额度，填了就必须落在 1 万 ~ 当前额度之间，否则不发包。 */
+    private void submitLoan() {
+        SyncPayload s = StockClientState.snapshot;
+        long limit = s == null ? StockMarketData.LOAN_MIN : s.creditLimit();
+        long want = loanAmount();
+        long amt = want <= 0 ? limit : want;
+        if (amt < StockMarketData.LOAN_MIN || amt > limit) return;
+        click(StockMarketData.LOAN_ID_BASE + (int) amt);
+        loanBuf = "";
+        layoutDirty = true;
     }
 
     private void click(int buttonId) {
@@ -1193,6 +1443,11 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
             trCache.put(key, v);
         }
         return v;
+    }
+
+    /** 带参数的文案（贷款页的天数、额度这类），不进缓存，参数不同结果不同。 */
+    private String tr(String key, Object... args) {
+        return Component.translatable(key, args).getString();
     }
 
     private String stockName(SyncPayload.StockSnapshot st) {

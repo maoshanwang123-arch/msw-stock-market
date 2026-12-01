@@ -1,6 +1,7 @@
 package com.example.stockmarket.data;
 
 import com.example.stockmarket.StockMarketMod;
+import com.example.stockmarket.item.BankCardItem;
 import com.example.stockmarket.item.ModItems;
 import com.example.stockmarket.network.Network;
 import com.example.stockmarket.network.SyncPayload;
@@ -43,8 +44,11 @@ public class StockMarketData {
     public List<Stock> stocks = new ArrayList<>();
     public Map<String, PlayerData> players = new HashMap<>();
 
-    /** 当前数据版本：v3 起上市价 2000 并分档位；v4 起加涨跌停与 K 线历史；v5 起存款全部搬进猫山王卡账户。 */
-    public static final int CURRENT_VERSION = 5;
+    /**
+     * 当前数据版本：v3 起上市价 2000 并分档位；v4 起加涨跌停与 K 线历史；v5 起存款全部搬进猫山王卡账户；
+     * v6 起加 MSW 银行 / MSW 有限公司两只股票，并把装饰卡改成卡面；v7 起加信用分与贷款。
+     */
+    public static final int CURRENT_VERSION = 7;
 
     /** 股票上市价 / 均值回归基准价。 */
     public static final double BASE_PRICE = 2000.0;
@@ -89,9 +93,26 @@ public class StockMarketData {
     /** 一个玩家最多能办几张猫山王卡（界面上一排卡签正好放得下）。 */
     public static final int MAX_CARDS = 6;
 
+    /** 换卡面的工本费：存款到门槛后，把身上的卡换成对应卡面，卡号密码余额都不变。 */
+    public static final long SKIN_FEE = 1000L;
+
+    /** 实体卡丢了补办的费用：卡号密码余额原样保留。 */
+    public static final long REISSUE_FEE = 10_000L;
+
     /** 每日存款利率区间：0.01% ~ 0.1%。 */
     public static final double MIN_RATE = 0.0001;
     public static final double MAX_RATE = 0.001;
+
+    /** 贷款：谁都能借，最低一万（身上什么都没有也批），最高一百万。 */
+    public static final long LOAN_MIN = 10_000L;
+    public static final long LOAN_MAX = 1_000_000L;
+    /** 借出来多少天必须还清，超了算逾期，信用分掉档。 */
+    public static final int LOAN_TERM_DAYS = 14;
+    /** 日息区间：0.1% ~ 2%，按信用分在区间里定价，信用越好越便宜。 */
+    public static final double LOAN_MIN_RATE = 0.001;
+    public static final double LOAN_MAX_RATE = 0.02;
+    /** 借款按钮的 id 偏移：真实 id = LOAN_ID_BASE + 金额，金额上限一百万。 */
+    public static final int LOAN_ID_BASE = 1_000_000;
 
     public static StockMarketData loadOrCreate(Path path) {
         StockMarketData data = load(path);
@@ -166,6 +187,26 @@ public class StockMarketData {
                 pd.lastPayout = 0;
             }
         }
+        if (version < 6) {
+            // v6：老存档补上 MSW 银行 / MSW 有限公司两只股票，价格照基准价开盘
+            boolean hasBank = false, hasLtd = false;
+            for (Stock s : stocks) {
+                if ("msw_bank".equals(s.id)) hasBank = true;
+                if ("msw_ltd".equals(s.id)) hasLtd = true;
+            }
+            if (!hasBank) addStock("msw_bank", "MSW银行", StockProfile.STABLE);
+            if (!hasLtd) addStock("msw_ltd", "MSW有限公司", StockProfile.BALANCED);
+        }
+        if (version < 7) {
+            // v7：加信用分与贷款。老玩家没有“首次进服”记录，按已有资产认一个资历，
+            // 免得一上线资历是 0、额度只剩最低档；真的空手号就从今天算起。
+            int day = (int) lastDay;
+            for (PlayerData pd : players.values()) {
+                if (pd.firstDay > 0) continue;
+                boolean established = pd.points > 0 || pd.cardTotal() > 0 || !pd.holdings.isEmpty();
+                pd.firstDay = established ? Math.max(0, day - 30) : day;
+            }
+        }
         if (version < CURRENT_VERSION) {
             version = CURRENT_VERSION;
         }
@@ -215,6 +256,8 @@ public class StockMarketData {
         addStock("end", "末地能源", StockProfile.BALANCED);
         addStock("villager", "村民贸易", StockProfile.AGGRESSIVE);
         addStock("dragon", "龙蛋生物", StockProfile.AGGRESSIVE);
+        addStock("msw_bank", "MSW银行", StockProfile.STABLE);
+        addStock("msw_ltd", "MSW有限公司", StockProfile.BALANCED);
     }
 
     private void addStock(String id, String name, StockProfile profile) {
@@ -281,7 +324,19 @@ public class StockMarketData {
                 }
             }
         }
-        // 3) 把最新数据推给所有在线玩家（打开界面时可实时刷新）
+        // 3) 贷款：每天按日息记一次复利；过了还款日还没还清就标逾期（只记一次，信用分跟着掉）
+        int today = (int) lastDay;
+        for (PlayerData pd : players.values()) {
+            if (pd.firstDay <= 0) pd.firstDay = today;
+            if (pd.loanOwed <= 0) continue;
+            long interest = Math.round(pd.loanOwed * pd.loanRate);
+            pd.loanOwed = Math.max(pd.loanOwed + 1, pd.loanOwed + interest);
+            if (today > pd.loanDueDay && !pd.loanOverdue) {
+                pd.loanOverdue = true;
+                pd.loansOverdue++;
+            }
+        }
+        // 4) 把最新数据推给所有在线玩家（打开界面时可实时刷新）
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             Network.sendSyncTo(p, buildPayload(p));
         }
@@ -375,6 +430,7 @@ public class StockMarketData {
         pd.cardIdx = clampIdx(pd.cardIdx, Math.max(1, pd.cards.size()));
         // 第一次开界面时先落一个资产基准，这样他第二天的盈亏是从今天算起的
         if (pd.assetsBase == null) pd.assetsBase = totalAssets(pd);
+        if (pd.firstDay <= 0) pd.firstDay = (int) lastDay;
         checkAdvancements(player, pd);
         List<SyncPayload.StockSnapshot> snapshots = new ArrayList<>(stocks.size());
         long[] holdings = new long[stocks.size()];
@@ -411,8 +467,12 @@ public class StockMarketData {
             }
         }
         double avgRate = weight > 0 ? weightedRate / weight : 0;
+        Credit cr = credit(pd);
+        int daysLeft = pd.loanOwed > 0 ? Math.max(0, (int) (pd.loanDueDay - lastDay)) : 0;
         return new SyncPayload(pd.points, cardTotal, avgRate, payout, (int) lastDay, pd.qtyIdx, pd.cardQtyIdx,
-                snapshots, holdings, cardCounts, cards, pd.cardIdx, noteCounts, buildBoards(pd));
+                snapshots, holdings, cardCounts, cards, pd.cardIdx, noteCounts, buildBoards(pd),
+                cr.score(), cr.limit(), cr.wealth(), cr.banking(), cr.activity(), cr.repayment(), cr.tenure(),
+                pd.loanOwed, pd.loanRate, daysLeft, pd.loanOverdue);
     }
 
     /** 五个总榜一起算好发给客户端：股票市值、积分、存款、昨日盈利、昨日亏损。 */
@@ -488,6 +548,134 @@ public class StockMarketData {
         return pd.points + pd.cardTotal() + stockValue(pd);
     }
 
+    // ---------------- 信用分与贷款 ----------------
+
+    /**
+     * 信用评估：五个维度各自 0~100，再加权成一个 1~100 的总分。
+     * 资产 30%、存款与卡面 20%、交易活跃 15%、还款记录 25%、资历 10%。
+     * 空手新号也有底分（还款记录给中性 55），所以谁都能借到最低额度一万。
+     */
+    public record Credit(int score, int wealth, int banking, int activity, int repayment, int tenure, long limit) {
+    }
+
+    public Credit credit(PlayerData pd) {
+        int wealth = scaleScore(totalAssets(pd), 1_000_000_000L);
+        int banking = bankingScore(pd);
+        int activity = (int) Math.min(100L, Math.round(Math.sqrt(Math.max(0L, pd.trades)) * 10.0));
+        int repayment = repaymentScore(pd);
+        int tenure = tenureScore(pd);
+        int raw = (int) Math.round(wealth * 0.30 + banking * 0.20 + activity * 0.15
+                + repayment * 0.25 + tenure * 0.10);
+        int score = Math.max(1, Math.min(100, raw));
+        return new Credit(score, wealth, banking, activity, repayment, tenure, limitFor(score));
+    }
+
+    /** 数量型维度按对数放大：1e9 封顶 100 分，一万资产大概 44 分。 */
+    private static int scaleScore(long value, long cap) {
+        if (value <= 0) return 0;
+        double t = Math.log10(value + 1) / Math.log10(cap + 1);
+        return (int) Math.round(Math.min(1.0, t) * 100);
+    }
+
+    /** 存款维度：最高卡面档位占一半，卡内余额占一半。没卡就是 0 分。 */
+    private int bankingScore(PlayerData pd) {
+        if (pd.cards == null || pd.cards.isEmpty()) return 0;
+        int best = -1;
+        for (CardAccount c : pd.cards) best = Math.max(best, c.skin);
+        int tierPart = Math.min(100, (best + 1) * 12);
+        int cashPart = scaleScore(pd.cardTotal(), 1_000_000_000L);
+        return Math.min(100, (int) Math.round(tierPart * 0.5 + cashPart * 0.5));
+    }
+
+    /** 还款记录：没借过给中性 55，借过就按按时还清的比例算。 */
+    private static int repaymentScore(PlayerData pd) {
+        int repaid = pd.loansRepaid;
+        int overdue = pd.loansOverdue;
+        if (repaid + overdue <= 0) return 55;
+        int score = (int) Math.round(repaid * 100.0 / (repaid + overdue));
+        // 眼下正逾期的这笔还没记进 loansOverdue，先扣一截，别让信用看起来还很干净
+        if (pd.loanOverdue) score = Math.max(10, score - 25);
+        return Math.max(0, Math.min(100, score));
+    }
+
+    /** 资历：在本服满 30 天算满分。 */
+    private int tenureScore(PlayerData pd) {
+        if (pd.firstDay <= 0) return 0;
+        long days = Math.max(0L, lastDay - pd.firstDay);
+        return (int) Math.min(100L, days * 100L / 30L);
+    }
+
+    /**
+     * 额度按信用分指数增长：1 分 = 1 万，50 分 ≈ 10 万，100 分 = 100 万，
+     * 取整到 1000 的整数倍，永远不低于一万、不超过一百万。
+     */
+    public static long limitFor(int score) {
+        double limit = LOAN_MIN * Math.pow(100.0, (score - 1) / 99.0);
+        long rounded = Math.round(limit / 1000.0) * 1000L;
+        return Math.max(LOAN_MIN, Math.min(LOAN_MAX, rounded));
+    }
+
+    /** 按信用分定价的日息：满分 0.1%，一分 2%，中间线性，再上下浮动 3%。 */
+    private double rateFor(int score) {
+        double base = LOAN_MAX_RATE - (LOAN_MAX_RATE - LOAN_MIN_RATE) * (score - 1) / 99.0;
+        double jitter = 1.0 + (random.nextDouble() - 0.5) * 0.06;
+        return Math.max(LOAN_MIN_RATE, Math.min(LOAN_MAX_RATE, base * jitter));
+    }
+
+    /** 放款：金额不填（0）就按当前额度顶格借。钱直接进积分，当天开始计息。 */
+    public void takeLoan(ServerPlayer player, PlayerData pd, long amount) {
+        Credit cr = credit(pd);
+        if (pd.loanOwed > 0) {
+            msg(player, Component.translatable("stockmarket.msg.loan.have", n(pd.loanOwed)));
+            return;
+        }
+        long want = amount <= 0 ? cr.limit() : amount;
+        if (want < LOAN_MIN) {
+            msg(player, Component.translatable("stockmarket.msg.loan.min", n(LOAN_MIN)));
+            return;
+        }
+        if (want > cr.limit()) {
+            msg(player, Component.translatable("stockmarket.msg.loan.over", n(cr.limit()), cr.score()));
+            return;
+        }
+        pd.loanOwed = want;
+        pd.loanStartDay = lastDay;
+        pd.loanDueDay = lastDay + LOAN_TERM_DAYS;
+        pd.loanRate = rateFor(cr.score());
+        pd.loanOverdue = false;
+        pd.points += want;
+        msg(player, Component.translatable("stockmarket.msg.loan.ok", n(want),
+                String.format(java.util.Locale.ROOT, "%.2f%%", pd.loanRate * 100), LOAN_TERM_DAYS));
+        checkAdvancements(player, pd);
+    }
+
+    /** 还款：有多少先还多少，还清这笔就算一次按时履约（逾期过的照旧记账）。 */
+    public void repayLoan(ServerPlayer player, PlayerData pd) {
+        if (pd.loanOwed <= 0) {
+            msg(player, Component.translatable("stockmarket.msg.loan.none"));
+            return;
+        }
+        long pay = Math.min(pd.points, pd.loanOwed);
+        if (pay <= 0) {
+            msg(player, Component.translatable("stockmarket.msg.loan.poor", n(pd.loanOwed)));
+            return;
+        }
+        pd.points -= pay;
+        pd.loanOwed -= pay;
+        if (pd.loanOwed <= 0) {
+            pd.loanOwed = 0;
+            pd.loanRate = 0;
+            pd.loanDueDay = 0;
+            pd.loanStartDay = 0;
+            if (!pd.loanOverdue) pd.loansRepaid++;
+            else pd.loanOverdue = false;
+            msg(player, Component.translatable("stockmarket.msg.loan.clear", n(pay)));
+            checkAdvancements(player, pd);
+        } else {
+            msg(player, Component.translatable("stockmarket.msg.loan.part", n(pay), n(pd.loanOwed)));
+        }
+    }
+
     /** 全服持股排行：数量降序，数量相同按 uuid 排，保证每次顺序一致。 */
     private Rank rankFor(String stockId, PlayerData self) {
         Rank rk = new Rank();
@@ -541,7 +729,9 @@ public class StockMarketData {
         } else if (id >= 420 && id < 420 + EXCHANGE_ITEMS.length) {
             exchangePointsToItem(player, pd, id - 420, true);
         } else if (id >= 600 && id < 600 + CardTier.values().length) {
-            claimCard(player, pd, id - 600);
+            changeSkin(player, pd, id - 600);
+        } else if (id == 607) {
+            changeSkin(player, pd, -1);
         } else if (id >= 710 && id < 710 + MAX_CARDS) {
             pd.cardIdx = id - 710;
             selected(pd);
@@ -560,6 +750,11 @@ public class StockMarketData {
         } else if (id >= 20000 && id < 30000) {
             // 办卡：id = 20000 + 四位密码，密码是玩家在 ATM 上自己输的
             openCard(player, pd, String.format(java.util.Locale.ROOT, "%04d", id - 20000));
+        } else if (id == 9801) {
+            repayLoan(player, pd);
+        } else if (id >= LOAN_ID_BASE && id < LOAN_ID_BASE + LOAN_MAX + 1) {
+            // 借钱：金额直接编进按钮 id（LOAN_ID_BASE + 金额），省得再开一个输入包
+            takeLoan(player, pd, id - LOAN_ID_BASE);
         }
     }
 
@@ -583,6 +778,7 @@ public class StockMarketData {
         cost = Math.min(cost, pd.points);
         pd.points -= cost;
         pd.holdings.merge(s.id, qty, Long::sum);
+        pd.trades++;
         msg(player, Component.translatable("stockmarket.msg.stock.buy", name, n(qty), n(cost)));
         checkAdvancements(player, pd);
     }
@@ -595,6 +791,7 @@ public class StockMarketData {
         long proceeds = Math.round(s.price * qty);
         pd.points += proceeds;
         pd.holdings.put(s.id, owned - qty);
+        pd.trades++;
         msg(player, Component.translatable("stockmarket.msg.stock.sell", stockName(s), n(qty), n(proceeds)));
         checkAdvancements(player, pd);
     }
@@ -650,8 +847,10 @@ public class StockMarketData {
     }
 
     static boolean isCardOf(ItemStack stack, String number) {
-        return !stack.isEmpty() && stack.is(ModItems.MUSANG_CARD.get())
-                && number.equals(stack.get(ModDataComponents.CARD_NUMBER.get()));
+        if (stack.isEmpty() || number == null) return false;
+        // 卡面换过之后实体卡就是对应档位的物品，所以七种卡面物品都算“真卡”，认卡号不认物品
+        boolean isCard = stack.is(ModItems.MUSANG_CARD.get()) || stack.getItem() instanceof BankCardItem;
+        return isCard && number.equals(stack.get(ModDataComponents.CARD_NUMBER.get()));
     }
 
     /** 操作卡之前必须手里有这张实体卡，不然只能先补卡。 */
@@ -692,7 +891,7 @@ public class StockMarketData {
         checkAdvancements(player, pd);
     }
 
-    /** 补卡：实体卡掉了（死亡掉落之类）可以免费补一张，卡里的钱还在账户上。 */
+    /** 补卡：实体卡掉了（死亡掉落之类）花 10000 积分补一张，卡号密码余额全都还在，卡面照旧。 */
     public void reissueCard(ServerPlayer player, PlayerData pd, int idx) {
         if (idx < 0 || idx >= pd.cards.size()) return;
         CardAccount c = pd.cards.get(idx);
@@ -700,38 +899,101 @@ public class StockMarketData {
             msg(player, Component.translatable("stockmarket.msg.card.still_held", c.pretty()));
             return;
         }
-        if (capacityFor(player, ModItems.MUSANG_CARD.get()) < 1) {
-            msg(player, Component.translatable("stockmarket.msg.card.room", "1",
-                    Component.translatable("item.stockmarket.musang_card")));
+        Item card = cardItemFor(c.skin);
+        if (capacityFor(player, card) < 1) {
+            msg(player, Component.translatable("stockmarket.msg.card.room", "1", itemName(card)));
             return;
         }
+        if (pd.points < REISSUE_FEE) {
+            msg(player, Component.translatable("stockmarket.msg.card.reissue_fee", n(REISSUE_FEE), c.pretty()));
+            return;
+        }
+        pd.points -= REISSUE_FEE;
         giveCard(player, c);
-        msg(player, Component.translatable("stockmarket.msg.card.reissued", c.pretty()));
+        msg(player, Component.translatable("stockmarket.msg.card.reissued", c.pretty(), n(REISSUE_FEE)));
+    }
+
+    /** 卡面对应的物品：-1 是默认猫山王卡，0..6 是七档卡面。 */
+    public static Item cardItemFor(int skin) {
+        if (skin >= 0 && skin < ModItems.CARD_ITEMS.length) return ModItems.CARD_ITEMS[skin].get();
+        return ModItems.MUSANG_CARD.get();
     }
 
     private static void giveCard(ServerPlayer player, CardAccount c) {
-        ItemStack stack = new ItemStack(ModItems.MUSANG_CARD.get());
+        ItemStack stack = new ItemStack(cardItemFor(c.skin));
         stack.set(ModDataComponents.CARD_NUMBER.get(), c.number);
         stack.set(ModDataComponents.CARD_PIN.get(), c.pin);
         if (!player.getInventory().add(stack)) player.drop(stack, false);
         syncInventory(player);
     }
 
-    /** 装饰卡：卡内余额达到门槛就能在 ATM 上免费领，领多少张都行，纯装饰。 */
-    public void claimCard(ServerPlayer player, PlayerData pd, int tierIdx) {
+    /**
+     * 把身上这张实体卡换成另一档卡面：找卡号一致的卡，同一个格子换成新物品，
+     * 卡号密码组件原样写回去，钱一分不动。
+     */
+    private static boolean swapCardSkin(ServerPlayer player, CardAccount c, int newSkin) {
+        Item target = cardItemFor(newSkin);
+        boolean swapped = false;
+        for (int i = 0; i < player.getInventory().items.size(); i++) {
+            ItemStack old = player.getInventory().items.get(i);
+            if (!isCardOf(old, c.number)) continue;
+            ItemStack next = new ItemStack(target);
+            next.set(ModDataComponents.CARD_NUMBER.get(), c.number);
+            next.set(ModDataComponents.CARD_PIN.get(), c.pin);
+            player.getInventory().items.set(i, next);
+            swapped = true;
+        }
+        for (int i = 0; i < player.getInventory().offhand.size(); i++) {
+            ItemStack old = player.getInventory().offhand.get(i);
+            if (!isCardOf(old, c.number)) continue;
+            ItemStack next = new ItemStack(target);
+            next.set(ModDataComponents.CARD_NUMBER.get(), c.number);
+            next.set(ModDataComponents.CARD_PIN.get(), c.pin);
+            player.getInventory().offhand.set(i, next);
+            swapped = true;
+        }
+        if (swapped) syncInventory(player);
+        return swapped;
+    }
+
+    /**
+     * 换卡面：存款达到门槛后花 1000 积分，把选中的这张卡换成对应卡面；
+     * 换回默认猫山王卡面免费。卡号、密码、余额、利息记录全部不动。
+     */
+    public void changeSkin(ServerPlayer player, PlayerData pd, int tierIdx) {
+        CardAccount c = selected(pd);
+        if (!requireCard(player, c)) return;
+        if (tierIdx < 0) {
+            if (c.skin < 0) {
+                msg(player, Component.translatable("stockmarket.msg.card.skin_default_already", c.pretty()));
+                return;
+            }
+            if (swapCardSkin(player, c, -1)) {
+                c.skin = -1;
+                msg(player, Component.translatable("stockmarket.msg.card.skin_default", c.pretty()));
+                checkAdvancements(player, pd);
+            }
+            return;
+        }
+        if (tierIdx >= CardTier.values().length) return;
         CardTier tier = CardTier.values()[tierIdx];
         Component cardName = Component.translatable("item.stockmarket." + tier.id);
+        if (c.skin == tierIdx) {
+            msg(player, Component.translatable("stockmarket.msg.card.skin_same", c.pretty(), cardName));
+            return;
+        }
         if (pd.cardTotal() < tier.cost) {
             msg(player, Component.translatable("stockmarket.msg.card.threshold", cardName, n(tier.cost)));
             return;
         }
-        Item card = ModItems.CARD_ITEMS[tierIdx].get();
-        if (capacityFor(player, card) < 1) {
-            msg(player, Component.translatable("stockmarket.msg.card.room", "1", cardName));
+        if (pd.points < SKIN_FEE) {
+            msg(player, Component.translatable("stockmarket.msg.card.skin_fee", cardName, n(SKIN_FEE)));
             return;
         }
-        giveItems(player, card, 1);
-        msg(player, Component.translatable("stockmarket.msg.card.claimed", cardName));
+        if (!swapCardSkin(player, c, tierIdx)) return;
+        pd.points -= SKIN_FEE;
+        c.skin = tierIdx;
+        msg(player, Component.translatable("stockmarket.msg.card.skin_changed", c.pretty(), cardName, n(SKIN_FEE)));
         checkAdvancements(player, pd);
     }
 

@@ -58,6 +58,23 @@ public final class StockApi {
         return d.getOrCreate(uuid).cardTotal();
     }
 
+    /**
+     * 信用分（1~100）：猫信里要显示自己和对面的信用，所以对外开放。
+     * 只读，不能拿它改额度。
+     */
+    public static int creditScore(UUID uuid) {
+        StockMarketData d = data();
+        if (d == null || uuid == null) return 1;
+        return d.credit(d.getOrCreate(uuid)).score();
+    }
+
+    /** 当前可贷额度，单位积分。 */
+    public static long creditLimit(UUID uuid) {
+        StockMarketData d = data();
+        if (d == null || uuid == null) return StockMarketData.LOAN_MIN;
+        return d.credit(d.getOrCreate(uuid)).limit();
+    }
+
     /** 扣钱：钱不够返回 false，不扣半分。 */
     public static boolean take(UUID uuid, long amount) {
         if (amount <= 0) return false;

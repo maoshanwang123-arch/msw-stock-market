@@ -1,0 +1,10 @@
+allprojects {
+    afterEvaluate { p ->
+        if (p == p.rootProject) {
+            p.configurations.each { c -> println "CFGNAME>> " + c.name }
+            try {
+                p.extensions.each { e -> println "EXTNAME>> " + e.name }
+            } catch (Exception ignored) { }
+        }
+    }
+}

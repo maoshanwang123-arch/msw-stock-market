@@ -2,9 +2,9 @@
 
 Minecraft 1.21.1 · NeoForge 21.1.268 / Fabric 0.16.14
 
-A tablet-based stock market mod: six tradable stocks (redstone / emerald / nether / end / villager / dragon), three volatility profiles (STABLE ±12%, BALANCED ±16%, AGGRESSIVE ±22%), K-line charts and a full-server leaderboard on the King Cat Tablet, material exchange at 130% of the sell price, daily bank interest, MSW bank cards (8-digit number + 4-digit PIN, fee 2000, up to 6 cards), three tiers of point tickets and seven decorative cards. Ships with a Patchouli guide (3 categories, 8 entries) and a public API so other mods can add tablet apps.
+A tablet-based stock market mod: eight tradable stocks (redstone / emerald / nether / end / villager / dragon / MSW Bank / MSW Ltd.), three volatility profiles (STABLE ±12%, BALANCED ±16%, AGGRESSIVE ±22%), K-line charts and a full-server leaderboard on the King Cat Tablet, material exchange at 130% of the sell price, daily bank interest, MSW bank cards (8-digit number + 4-digit PIN, fee 2000, up to 6 cards), three tiers of point tickets and seven decorative cards. Loans with a 1–100 credit score (10k to 1M limit, 0.1%–2% daily) ship in the tablet. Ships with a Patchouli guide (3 categories, 8 entries) and a public API so other mods can add tablet apps.
 
-基于猫王平板的股市模组：六只可交易股票、三档波动档位、平板内 K 线与全服排行、材料双向兑换、银行日结利息、猫山王卡（8 位卡号 + 4 位 PIN）、三档积分票与七档装饰卡，附带 Patchouli 手册与供其他模组接入的对外 API。
+基于猫王平板的股市模组：八只可交易股票、三档波动档位、平板内 K 线与全服排行、材料双向兑换、银行日结利息、猫山王卡（8 位卡号 + 4 位 PIN）、三档积分票与七档装饰卡，平板内还有贷款应用：信用分 1–100、可借 1 万到 100 万、日息 0.1%–2%。附带 Patchouli 手册与供其他模组接入的对外 API。
 
 ## Layout / 目录
 

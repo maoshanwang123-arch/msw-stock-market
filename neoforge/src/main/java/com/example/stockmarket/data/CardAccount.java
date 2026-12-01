@@ -8,6 +8,8 @@ public class CardAccount {
     public String number = "";
     public String pin = "";
     public long balance;
+    /** 卡面：-1 是默认的猫山王卡，0..6 对应 CardTier 七档。只换外观，卡号密码余额都不动。 */
+    public int skin = -1;
     /** 昨天这张卡拿到的日利率，界面展示用。 */
     public double lastInterest;
     /** 昨天这张卡实际到账的利息。 */

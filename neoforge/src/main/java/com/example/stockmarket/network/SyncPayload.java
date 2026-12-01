@@ -16,7 +16,10 @@ public record SyncPayload(long points, long savings, double lastInterest, long l
                           int day, int qtyIdx, int cardQtyIdx,
                           List<StockSnapshot> stocks, long[] holdings, int[] cardCounts,
                           List<CardInfo> cards, int cardIdx, int[] noteCounts,
-                          List<Board> boards)
+                          List<Board> boards,
+                          int credit, long creditLimit, int creditWealth, int creditBank,
+                          int creditActivity, int creditRepay, int creditTenure,
+                          long loanOwed, double loanRate, int loanDaysLeft, boolean loanOverdue)
         implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<SyncPayload> TYPE =
@@ -116,6 +119,18 @@ public record SyncPayload(long points, long savings, double lastInterest, long l
             buf.writeVarInt(b.myPos() + 1);
             buf.writeVarInt(b.total());
         }
+        // 信用分与贷款
+        buf.writeVarInt(value.credit);
+        buf.writeLong(value.creditLimit);
+        buf.writeVarInt(value.creditWealth);
+        buf.writeVarInt(value.creditBank);
+        buf.writeVarInt(value.creditActivity);
+        buf.writeVarInt(value.creditRepay);
+        buf.writeVarInt(value.creditTenure);
+        buf.writeLong(value.loanOwed);
+        buf.writeDouble(value.loanRate);
+        buf.writeVarInt(value.loanDaysLeft);
+        buf.writeBoolean(value.loanOverdue);
     }
 
     private static SyncPayload read(RegistryFriendlyByteBuf buf) {
@@ -195,8 +210,21 @@ public record SyncPayload(long points, long savings, double lastInterest, long l
             int total = buf.readVarInt();
             boards.add(new Board(key, names, values, boardRank, boardPos, total));
         }
+        int credit = buf.readVarInt();
+        long creditLimit = buf.readLong();
+        int creditWealth = buf.readVarInt();
+        int creditBank = buf.readVarInt();
+        int creditActivity = buf.readVarInt();
+        int creditRepay = buf.readVarInt();
+        int creditTenure = buf.readVarInt();
+        long loanOwed = buf.readLong();
+        double loanRate = buf.readDouble();
+        int loanDaysLeft = buf.readVarInt();
+        boolean loanOverdue = buf.readBoolean();
         return new SyncPayload(points, savings, lastInterest, lastPayout, day, qtyIdx, cardQtyIdx, snapshots,
-                holdings, cardCounts, cards, cardIdx, noteCounts, boards);
+                holdings, cardCounts, cards, cardIdx, noteCounts, boards,
+                credit, creditLimit, creditWealth, creditBank, creditActivity, creditRepay, creditTenure,
+                loanOwed, loanRate, loanDaysLeft, loanOverdue);
     }
 
     @Override

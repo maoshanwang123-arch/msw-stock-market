@@ -1,0 +1,7 @@
+C:\Users\small\Doubao\chats\2026-11-27\new-chat-1\stockmarket-mod-neoforge\src\main\java\com\example\stockmarket\client\ClientSetup.java:9: 警告: [removal] EventBusSubscriber 中的 bus() 已过时, 且标记为待删除
+@EventBusSubscriber(modid = "stockmarket", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+                                           ^
+C:\Users\small\Doubao\chats\2026-11-27\new-chat-1\stockmarket-mod-neoforge\src\main\java\com\example\stockmarket\client\ClientSetup.java:9: 警告: [removal] EventBusSubscriber 中的 Bus 已过时, 且标记为待删除
+@EventBusSubscriber(modid = "stockmarket", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+                                                                   ^
+2 个警告
