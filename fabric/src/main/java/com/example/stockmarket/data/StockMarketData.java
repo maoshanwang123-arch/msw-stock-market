@@ -559,7 +559,9 @@ public class StockMarketData {
     }
 
     public Credit credit(PlayerData pd) {
-        int wealth = scaleScore(totalAssets(pd), 1_000_000_000L);
+        // 资产要把欠款扣掉：借到钱不等于变富，不然借一笔额度就能自己涨上去
+        long net = Math.max(0L, totalAssets(pd) - pd.loanOwed);
+        int wealth = scaleScore(net, 1_000_000_000L);
         int banking = bankingScore(pd);
         int activity = (int) Math.min(100L, Math.round(Math.sqrt(Math.max(0L, pd.trades)) * 10.0));
         int repayment = repaymentScore(pd);

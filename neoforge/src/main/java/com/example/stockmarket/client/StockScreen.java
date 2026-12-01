@@ -405,7 +405,7 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
         // id 里直接带上金额：点一下就按这个数申请，不需要再发一个数据包
         btn(StockMarketData.LOAN_ID_BASE + (int) Math.min(amt, StockMarketData.LOAN_MAX),
                 130, 216, 76, 18, tr("stockmarket.loan.apply"), Style.PRIMARY,
-                want == 0 || (want >= StockMarketData.LOAN_MIN && want <= limit), false);
+                want <= StockMarketData.LOAN_MAX, false);
         btn(9801, 212, 216, 110, 18, tr("stockmarket.loan.repay"), Style.SECONDARY,
                 s != null && s.loanOwed() > 0, false);
     }
@@ -1407,11 +1407,11 @@ public class StockScreen extends AbstractContainerScreen<StockMenu> {
 
     /** 回车直接申请：空着借满额度，填了就必须落在 1 万 ~ 当前额度之间，否则不发包。 */
     private void submitLoan() {
-        SyncPayload s = StockClientState.snapshot;
-        long limit = s == null ? StockMarketData.LOAN_MIN : s.creditLimit();
         long want = loanAmount();
-        long amt = want <= 0 ? limit : want;
-        if (amt < StockMarketData.LOAN_MIN || amt > limit) return;
+        long amt = want <= 0 ? (StockClientState.snapshot == null ? StockMarketData.LOAN_MIN
+                : StockClientState.snapshot.creditLimit()) : want;
+        // 只拦“大到按钮 id 装不下”的金额，最低额和超额度都交给服务端回话，玩家能看到原因
+        if (amt > StockMarketData.LOAN_MAX) return;
         click(StockMarketData.LOAN_ID_BASE + (int) amt);
         loanBuf = "";
         layoutDirty = true;
