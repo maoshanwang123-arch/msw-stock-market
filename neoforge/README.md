@@ -48,7 +48,7 @@
 ## 安装
 
 1. 装好 **NeoForge 21.1.268（或更高的 21.1.x）+ Minecraft 1.21.1**。
-2. 把 `stockmarket-1.5.0-neoforge-1.21.1.jar` 放进 `.minecraft/mods`（服务端放 `mods` 同理）。
+2. 把 `stockmarket-1.3.0-neoforge-1.21.1.jar` 放进 `.minecraft/mods`（服务端放 `mods` 同理）。
 3. 单人/联机都行，数据存在世界存档里的 `stockmarket.json`。
 
 ## 构建
@@ -65,7 +65,7 @@
 gradlew.bat build
 ```
 
-产物在 `build\libs\stockmarket-1.5.0.jar`（部署时改名为 `stockmarket-1.5.0-neoforge-1.21.1.jar`）。**本工程已在 Windows + JDK 21 + Gradle 8.10.1 上实测构建通过**（BUILD SUCCESSFUL）。
+产物在 `build\libs\stockmarket-1.3.0.jar`（部署时改名为 `stockmarket-1.3.0-neoforge-1.21.1.jar`）。**本工程已在 Windows + JDK 21 + Gradle 8.10.1 上实测构建通过**（BUILD SUCCESSFUL）。
 
 ### 网络配置要点（已写进工程，照抄即可）
 
@@ -92,4 +92,3 @@ gradlew.bat build
 - Java：21
 
 如需更换 NeoForge 版本，改 `gradle.properties` 里的 `neo_version` 即可。
-
